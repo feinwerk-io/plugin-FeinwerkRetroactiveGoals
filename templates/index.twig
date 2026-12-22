@@ -1,0 +1,14 @@
+{% extends 'admin.twig' %}
+
+{% set title %}{{ 'FeinwerkRetroactiveGoals_PluginName'|translate }}{% endset %}
+
+{% block topcontrols %}
+    {% include "@CoreHome/_siteSelectHeader.twig" %}
+{% endblock %}
+
+{% block content %}
+    <div vue-entry="FeinwerkRetroactiveGoals.Manage"
+        {% for name, value in props %} {{ name }}="{{ value|json_encode|e('html_attr') }}"{% endfor %}></div>
+    {# rendered by Promo\PromoLine with its own template, which escapes texts and addresses #}
+    {{ promoLine|raw }}
+{% endblock %}
