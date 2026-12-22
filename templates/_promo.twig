@@ -1,0 +1,28 @@
+{# Tip line of the Feinwerk promotion kit: under the plugin's own report, after the feedback question.
+   One compact line: the sentence, its link and the hide control; no label, no title.
+   Always exactly one line, the sentence ends with an ellipsis where it does not fit
+   (the full sentence stays in the DOM for screen readers and in the title for hover); link and hide stay visible.
+   The banner and the context boxes (templates/_promoBox.twig) keep label and title.
+   promo = PromoLine::variables() {id, placement, title, text, link, url, external, note, trialDays, price, dismissDays,
+   demo}; a tip on a paid plugin starts with its free trial where this Matomo can start one (trialDays); with a store link,
+   for admins, it says after the sentence that the super user can, so the line never starts with an "it" about nothing.
+   Hiding for 30 days and once per page in javascripts/promo.js. A link inside Matomo (the connector in the instance's own
+   Marketplace) opens in the same tab; the admin note of the connector message is the link's title (one line).
+   The Feinwerk Plugins logo starts the line, at text height; on a narrow line only its round mark (stylesheets/promo.css).
+   promo.linkShort (the connector message): the link's short form for a line too narrow for the full one, the full text then in the link's title. #}
+<div class="fwpromo-line" data-fwpromo-id="{{ promo.id }}" data-fwpromo-placement="line" data-fwpromo-days="{{ promo.dismissDays }}"{% if promo.demo ?? false %} data-fwpromo-demo="1"{% endif %}>
+    {% include '@FeinwerkRetroactiveGoals/_feinwerkLogo.twig' %}
+    {% set forAdmin = promo.external ?? true %}
+    {%- set trial = (promo.trialDays ?? '') ? (forAdmin ? 'FeinwerkRetroactiveGoals_PremiumTrialAdmin' : 'FeinwerkRetroactiveGoals_PremiumTrial')|translate(promo.trialDays)|trim('.', 'right') : '' %}
+    {% set trialPrice = trial and (promo.price ?? '') ? ' (' ~ promo.price ~ ')' : '' %}
+    <span class="fwpromo-line__text" title="{{ trial and not forAdmin ? trial ~ trialPrice ~ '. ' : '' }}{{ promo.text }}{{ trial and forAdmin ? ' ' ~ trial ~ trialPrice ~ '.' : '' }}">
+        {%- if trial and forAdmin %}{{ promo.text }} {% endif %}
+        {%- if trial %}<b>{{ trial }}</b><small class="fwpromo-line__trial-price">{{ trialPrice }}</small>.{% endif %}
+        {%- if not (trial and forAdmin) %}{{ trial ? ' ' : '' }}{{ promo.text }}{% endif -%}
+    </span>
+    {% set linkShort = promo.linkShort ?? '' %}
+    {% set linkTitle = linkShort ? promo.link ~ ((promo.note ?? '') ? '. ' ~ promo.note : '') : (promo.note ?? '') %}
+    <a class="fwpromo-line__link" href="{{ promo.url }}"{% if promo.external ?? true %} target="_blank" rel="noopener"{% endif %}{% if linkTitle %} title="{{ linkTitle }}"{% endif %}>{% if linkShort %}<span class="fwpromo-line__link-full">{{ promo.link }}</span><span class="fwpromo-line__link-short">{{ linkShort }}</span>{% else %}{{ promo.link }}{% endif %}</a>
+    <button type="button" class="fwpromo-line__dismiss fwpromo-dismiss" title="{{ 'FeinwerkRetroactiveGoals_PromoDismiss'|translate }}"
+            aria-label="{{ 'FeinwerkRetroactiveGoals_PromoDismiss'|translate }}"><span aria-hidden="true">&times;</span></button>
+</div>

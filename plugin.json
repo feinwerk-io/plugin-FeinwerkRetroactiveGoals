@@ -1,0 +1,31 @@
+{
+    "name": "FeinwerkRetroactiveGoals",
+    "description": "Fill a goal with past conversions: preview which earlier visits already reached it, add them to your Matomo reports, undo it if you change your mind.",
+    "version": "6.0.0",
+    "theme": false,
+    "require": {
+        "matomo": ">=6.0.0-b1,<7.0.0-b1",
+        "php": ">=8.1.0"
+    },
+    "authors": [
+        {
+            "name": "Peter Boehlke, Feinwerk.io",
+            "email": "support@feinwerk.io",
+            "homepage": "https://feinwerk.io"
+        }
+    ],
+    "homepage": "https://plugins.feinwerk.io/en/plugins/FeinwerkRetroactiveGoals?mtm_campaign=matomo-marketplace&mtm_source=FeinwerkRetroactiveGoals",
+    "support": {
+        "email": "support@feinwerk.io",
+        "docs": "https://plugins.feinwerk.io/en/docs/plugins/FeinwerkRetroactiveGoals"
+    },
+    "license": "GPL v3+",
+    "keywords": [
+        "goals",
+        "conversions",
+        "retroactive",
+        "historical data",
+        "conversion tracking",
+        "backfill"
+    ]
+}
