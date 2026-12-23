@@ -109,27 +109,18 @@
     </div>
 
     <p v-if="isEmpty && canGoFurtherBack">
-      <button type="button" class="btn btn-outline" :disabled="isBusy" @click="$emit('longer')">
+      <button
+        type="button"
+        class="btn fwci-primary"
+        :disabled="isBusy"
+        @click="$emit('longer')"
+      >
         {{ translate('FeinwerkRetroactiveGoals_TryLonger') }}
       </button>
     </p>
 
     <template v-if="hasResult">
-      <table class="fwrg-bars">
-        <caption>
-          {{ translate(isPerMonth
-            ? 'FeinwerkRetroactiveGoals_PerMonth' : 'FeinwerkRetroactiveGoals_PerWeek') }}
-        </caption>
-        <tbody>
-          <tr v-for="bar in bars" :key="bar.from">
-            <th scope="row">{{ format.range(bar.from, bar.to) }}</th>
-            <td>
-              <span class="fwrg-bar" :style="{ width: `${barWidth(bar)}%` }" />
-              {{ format.number(bar.conversions) }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <ConversionsChart :key="run.idrun" :run="run" :format="format" />
 
       <template v-if="run.examples.length">
         <h4>{{ translate('FeinwerkRetroactiveGoals_Examples') }}</h4>
@@ -172,15 +163,17 @@
 <script lang="ts">
 import { defineComponent, nextTick, PropType } from 'vue';
 import { ActivityIndicator, Progressbar, translate } from 'CoreHome';
-import { Bar, bars, isLong } from '../lib/dates';
+import ConversionsChart from './ConversionsChart.vue';
 import Format from '../lib/format';
 import { reportUrl, visitUrl } from '../lib/links';
 import { DayWithout, Example, Run } from '../types';
 
 const FIRST_EXAMPLES = 3;
+/** pixels from the heading to the end of the buttons */
+const ROOM_FOR_ANSWER = 260;
 
 export default defineComponent({
-  components: { ActivityIndicator, Progressbar },
+  components: { ActivityIndicator, ConversionsChart, Progressbar },
   props: {
     run: { type: Object as PropType<Run>, required: true },
     format: { type: Object as PropType<Format>, required: true },
@@ -245,12 +238,6 @@ export default defineComponent({
         added: this.run.skipped_days.filter((day) => added.has(day.date)),
       };
     },
-    isPerMonth(): boolean {
-      return isLong(this.run.start_date, this.run.end_date);
-    },
-    bars(): Bar[] {
-      return bars(this.run.days, this.run.start_date, this.run.end_date);
-    },
     examples(): Example[] {
       return this.showsAll ? this.run.examples : this.run.examples.slice(0, FIRST_EXAMPLES);
     },
@@ -276,6 +263,10 @@ export default defineComponent({
       heading.focus({ preventScroll: true });
       heading.scrollIntoView({ block: 'start' });
     },
+    isInView(): boolean {
+      const { top } = (this.$refs.heading as HTMLElement).getBoundingClientRect();
+      return top >= 0 && top + ROOM_FOR_ANSWER <= window.innerHeight;
+    },
     async showAll() {
       this.showsAll = true;
       await nextTick();
@@ -284,10 +275,6 @@ export default defineComponent({
       if (links[FIRST_EXAMPLES]) {
         links[FIRST_EXAMPLES].focus();
       }
-    },
-    barWidth(bar: Bar): number {
-      const most = Math.max(...this.bars.map((entry) => entry.conversions), 1);
-      return bar.conversions ? Math.max((bar.conversions / most) * 75, 1) : 0;
     },
   },
 });

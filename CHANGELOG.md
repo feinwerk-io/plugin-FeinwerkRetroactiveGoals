@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.1.0
+
+- Preview: a column chart shows when conversions are missing, per day, week or month; it replaces the long list of weeks.
+- "Check" in the list of goals and the link after creating a goal start the preview of the last 30 days at once.
+- List of runs: a new preview replaces your earlier one for the same goal and period.
+- Question at the end of the page: a shorter reply that also fits on a phone; whoever votes with the keyboard goes on at the support link.
+
 ## 6.0.0
 
 - First version: add past conversions to a goal, for goals on page URLs, page titles, downloads, external links and events.

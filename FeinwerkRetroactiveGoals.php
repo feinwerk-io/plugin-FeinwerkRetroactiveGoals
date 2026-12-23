@@ -27,7 +27,7 @@ class FeinwerkRetroactiveGoals extends \Piwik\Plugin
         'RequestFailed', 'ConnectionLost', 'Stopped', 'TryAgain', 'ContinuesAlone', 'HourlyTasks', 'Working_preview', 'Working_adding',
         'Status_preview', 'Status_previewed', 'Status_adding', 'Status_recalculating', 'Status_done',
         'Status_undoing', 'Status_recalculating_undo', 'Status_undone', 'Added', 'Undone', 'KeptDays', 'ShowReport',
-        'NothingFound', 'TryLonger', 'FoundIn', 'RateChanges', 'Add', 'CanUndo', 'OnlyAdmins', 'Discard', 'PerWeek', 'PerMonth',
+        'NothingFound', 'TryLonger', 'FoundIn', 'RateChanges', 'Add', 'CanUndo', 'OnlyAdmins', 'Discard', 'PerDay', 'PerWeek', 'PerMonth',
         'SkippedDays', 'NotInReports', 'Examples', 'ShowAll', 'Visit', 'Matched', 'ShowVisit', 'Runs', 'NoRuns', 'Started', 'Period', 'Status', 'Show', 'Undo',
         'UndoGone', 'Remove', 'UndoConfirm', 'FeedbackQuestion_retroactive_goals', 'FeedbackYes', 'FeedbackNo', 'FeedbackThanks',
         'FeedbackThanksDown', 'Support', 'SupportTitle',

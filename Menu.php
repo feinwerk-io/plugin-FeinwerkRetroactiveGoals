@@ -24,7 +24,8 @@ class Menu extends \Piwik\Plugin\Menu
         $idSite = Common::getRequestVar('idSite', (new UserPreferences())->getDefaultWebsiteId(), 'int');
         if ($idSite > 0 && Piwik::isUserHasWriteAccess($idSite)) {
             // right after Matomo's "Goals"
-            $menu->addMeasurableItem('FeinwerkRetroactiveGoals_PluginName', $this->urlForAction('index', ['idSite' => $idSite]), 16);
+            // Matomo's menu keeps the parameters of the open page: the entry must not start the preview of a link again
+            $menu->addMeasurableItem('FeinwerkRetroactiveGoals_PluginName', $this->urlForAction('index', ['idSite' => $idSite, 'startPreview' => null]), 16);
         }
     }
 

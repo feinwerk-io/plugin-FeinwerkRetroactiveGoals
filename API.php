@@ -95,7 +95,8 @@ class API extends \Piwik\Plugin\API
 
     /**
      * Starts a preview: a search for visits that reached the goal without a conversion. It changes nothing in Matomo's
-     * data. Continue with `continueRun`. Needs write access.
+     * data. Continue with `continueRun`. It replaces your earlier finished previews for the same goal and days. Needs
+     * write access.
      *
      * @param int $idSite ID of the website.
      * @param int $idGoal ID of the goal, one that `getGoals` lists as supported.

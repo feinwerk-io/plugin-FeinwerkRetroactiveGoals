@@ -8,7 +8,7 @@ undo it if you change your mind.
 A goal in Matomo counts from the moment you create it. Create it today, and the last months stay empty, although Matomo
 still has the visits that reached it. Feinwerk Retroactive Goals searches these visits and adds the missing conversions.
 
-- **Preview first:** conversions per week, the number of visits, the revenue and ten examples. Nothing is changed until
+- **Preview first:** a chart of the conversions over time, the number of visits, the revenue and ten examples. Nothing is changed until
   you decide to add them.
 - **Matches like Matomo:** the same rules as for new visits (contains, is exactly, regular expression, upper and lower
   case), once per visit or several times, with the goal's revenue or the event value as revenue.
@@ -45,12 +45,13 @@ by hand, copy the folder to `plugins/FeinwerkRetroactiveGoals` and activate it u
 
 ## Usage
 
-1. Open **Administration → Websites → Retroactive Goals**, or choose **Check** next to a goal in Matomo's list of goals.
-   After you create a goal under **Administration → Websites → Goals**, Matomo also offers the check directly.
+1. Choose **Check** next to a goal in Matomo's list of goals (**Administration → Websites → Goals**): the preview of the
+   last 30 days starts at once. After you create a goal, Matomo also offers the check directly. Or open
+   **Administration → Websites → Retroactive Goals**.
 2. Choose the goal and how far to go back: the last 30, 90, 180 or 365 days, as far back as possible, or your own dates.
    The last 30 days are quick and often enough. You can go further back later, as long as Matomo still has the raw data;
    nothing is counted twice. The page shows the first possible day.
-3. Choose **Show preview** and check the result.
+3. Choose **Show preview** and check the result. The chart shows when conversions are missing.
 4. Choose **Add conversions**. You can close the page: the work then continues with Matomo's hourly tasks. Afterwards
    Matomo processes the affected days again.
 5. If you change your mind, choose **Undo** in the list below.
