@@ -94,7 +94,7 @@
         :run="run"
         :format="format"
         :is-admin="isAdmin"
-        :can-go-further-back="!!firstDay && run.start_date > longest.start"
+        :can-go-further-back="canGoFurtherBack"
         :can-work="canWorkOn(run)"
         :is-followed="isFollowing"
         :is-busy="isBusy"
@@ -150,12 +150,14 @@ import RunResult from './RunResult.vue';
 import { getRuns, onRun, startPreview } from '../lib/api';
 import { daysBetween, lastDays, spansWithin } from '../lib/dates';
 import Format from '../lib/format';
-import { goalsUrl } from '../lib/links';
+import { forgetStart, goalsUrl } from '../lib/links';
 import {
   GoalOption, Period, Run, RunOverview,
 } from '../types';
 
 const WAIT_FOR_OTHERS = 3000;
+
+type Moves = 'always' | 'unless-visible' | 'never';
 
 interface State {
   idGoal: number;
@@ -186,6 +188,8 @@ export default defineComponent({
   props: {
     idSite: { type: Number, required: true },
     initialGoal: { type: Number, default: 0 },
+    /** the user came through a link that asks for the preview of the goal */
+    startsPreview: Boolean,
     goals: { type: Array as PropType<GoalOption[]>, required: true },
     period: { type: Object as PropType<Period>, required: true },
     initialRuns: { type: Array as PropType<RunOverview[]>, required: true },
@@ -220,12 +224,21 @@ export default defineComponent({
     this.setPeriod();
   },
   mounted() {
-    // go on with what was open when the page was closed
-    const unfinished = this.runs
-      .find((run) => this.canWorkOn(run) && run.login === Matomo.userLogin);
+    // go on with what was open when the page was closed, first of all with the goal of a link
+    const own = this.runs
+      .filter((run) => this.canWorkOn(run) && run.login === Matomo.userLogin);
+    const wanted = own.find((run) => run.idgoal === this.initialGoal);
+    const unfinished = wanted || own[0];
+    if (this.startsPreview) {
+      forgetStart();
+      if (!wanted && this.firstDay && this.initialGoal && this.idGoal === this.initialGoal) {
+        this.preview('unless-visible');
+        return;
+      }
+    }
     if (unfinished) {
       const isWanted = !this.initialGoal || this.initialGoal === unfinished.idgoal;
-      this.request(() => this.load(unfinished, isWanted), false);
+      this.request(() => this.load(unfinished, isWanted), 'never');
     }
   },
   beforeUnmount() {
@@ -248,7 +261,12 @@ export default defineComponent({
           && run.start_date === this.start && run.end_date === this.end));
     },
     hasOtherPrimary(): boolean {
-      return !!this.run && this.isResultShown && (this.run.can_add || this.run.is_working);
+      const { run } = this;
+      return !!run && this.isResultShown && (run.can_add || run.is_working
+        || (run.status === 'previewed' && !run.conversions && this.canGoFurtherBack));
+    },
+    canGoFurtherBack(): boolean {
+      return !!this.run && !!this.firstDay && this.run.start_date > this.longest.start;
     },
     format(): Format {
       return new Format(this.language, this.currency);
@@ -325,12 +343,15 @@ export default defineComponent({
     canWorkOn(run: RunOverview): boolean {
       return run.is_working && (this.isAdmin || run.status === 'preview');
     },
-    preview() {
+    preview(moves: Moves = 'always') {
       if (daysBetween(this.start, this.end) >= this.period.max_days) {
         this.error = translate('FeinwerkRetroactiveGoals_TooLong', `${this.period.max_days}`);
         return Promise.resolve();
       }
-      return this.request(() => startPreview(this.idSite, this.idGoal, this.start, this.end));
+      return this.request(
+        () => startPreview(this.idSite, this.idGoal, this.start, this.end),
+        moves,
+      );
     },
     lookFurtherBack() {
       this.span = 'max';
@@ -418,8 +439,11 @@ export default defineComponent({
         this.runs = this.runs.map((entry) => (entry.idrun === run.idrun ? run : entry));
       }
     },
-    /** Shows the run a request returns and follows it until it waits for a decision. */
-    async request(start: () => Promise<Run>, isAskedFor = true) {
+    /**
+     * Shows the run a request returns and follows it until it waits for a decision.
+     * @param moves whether the page and the focus move to the result
+     */
+    async request(start: () => Promise<Run>, moves: Moves = 'always') {
       if (this.isBusy) {
         return;
       }
@@ -428,8 +452,8 @@ export default defineComponent({
       const isAnswered = await this.guarded(async () => {
         this.show(await start());
         await nextTick();
-        const result = this.$refs.result as { show(): void } | null;
-        if (isAskedFor && result) {
+        const result = this.$refs.result as { show(): void, isInView(): boolean } | null;
+        if (result && (moves === 'always' || (moves === 'unless-visible' && !result.isInView()))) {
           result.show();
         }
       });

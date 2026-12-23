@@ -42,12 +42,21 @@
 #content .fwrg-field select:focus-visible,
 #content .fwrg-field input[type="date"]:focus-visible,
 .fwrg .btn-link:focus-visible {
-    outline: 2px solid var(--theme-color-focus-ring, #0969da);
+    outline: 2px solid var(--fwrg-focus-ring);
     outline-offset: 2px;
 }
 
 [data-theme-mode="dark"] .fwrg-field input[type="date"] {
     color-scheme: dark;
+}
+
+.fwrg {
+    --fwrg-focus-ring: var(--theme-color-focus-ring, #0969da);
+}
+
+/* Matomo's colour is too dark for its own dark page */
+[data-theme-mode="dark"] .fwrg {
+    --fwrg-focus-ring: #8fc0f5;
 }
 
 .fwrg-hint {
@@ -112,46 +121,116 @@
     text-decoration: underline;
 }
 
-.fwrg table.fwrg-bars {
-    width: 100%;
-    max-width: 760px;
+.fwrg-chart {
     margin: 24px 0 0;
-    border-collapse: collapse;
 }
 
-.fwrg-bars caption {
-    padding-bottom: 8px;
-    text-align: left;
+.fwrg-chart figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 24px;
     font-size: 15px;
     color: var(--theme-color-text, #212121);
 }
 
-.fwrg-bars tr {
-    border: 0;
+/* the number stands above the highest column, the labels under the line */
+.fwrg ol.fwrg-chart__columns {
+    display: flex;
+    height: 120px;
+    margin: 32px 0 48px;
+    padding: 0;
+    border-bottom: 1px solid var(--theme-color-border, #ccc);
+    list-style: none;
 }
 
-.fwrg-bars th,
-.fwrg-bars td {
-    padding: 3px 0;
+.fwrg ol.fwrg-chart__columns > .fwrg-chart__column {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.fwrg-chart__column:hover {
+    background: rgba(128, 128, 128, 0.15);
+}
+
+.fwrg-chart__column:focus {
+    outline: none;
+}
+
+.fwrg-chart__column:focus-visible {
+    outline: 2px solid var(--fwrg-focus-ring);
+}
+
+.fwrg-chart__focused {
     font-size: 13px;
-    font-weight: normal;
-    text-align: left;
-    color: var(--theme-color-text, #212121);
 }
 
-.fwrg-bars th {
-    width: 1%;
-    padding-right: 16px;
+.fwrg-chart__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.fwrg-chart__bar {
+    position: absolute;
+    right: 2px;
+    bottom: 0;
+    left: 0;
+    max-width: 24px;
+    min-height: 2px;
+    border-radius: 3px 3px 0 0;
+    background: #009aa2;
+}
+
+/* Matomo's brand colour alone is too pale on white. Browsers without color-mix() keep the fixed colour. */
+@supports (color: color-mix(in srgb, #000 50%, #fff)) {
+    .fwrg-chart__bar {
+        background: color-mix(in srgb, var(--theme-color-brand, #43a047) 85%, #000);
+    }
+}
+
+[data-theme-mode="dark"] .fwrg-chart__bar {
+    background: var(--theme-color-brand, #00d7e3);
+}
+
+.fwrg-chart__value,
+.fwrg-chart__label {
+    position: absolute;
+    left: 0;
+    font-size: 12px;
+    line-height: 16px;
     white-space: nowrap;
 }
 
-.fwrg-bar {
-    display: inline-block;
-    height: 12px;
-    margin-right: 6px;
-    border-radius: 0 2px 2px 0;
-    vertical-align: middle;
-    background: var(--theme-color-brand, #43a047);
+.fwrg-chart__value {
+    bottom: 100%;
+    margin-bottom: 2px;
+    color: var(--theme-color-text, #212121);
+}
+
+/* a long number on one of the last columns stays inside the page */
+.fwrg-chart__value.is-late {
+    right: 0;
+    left: auto;
+}
+
+.fwrg-chart__label {
+    top: 100%;
+    margin-top: 5px;
+    color: var(--theme-color-text-lighter, #646464);
+}
+
+/* a browser's own high contrast colours remove backgrounds */
+@media (forced-colors: active) {
+    .fwrg ol.fwrg-chart__columns .fwrg-chart__bar {
+        background: CanvasText;
+    }
 }
 
 .fwrg-nowrap {
@@ -200,6 +279,14 @@
     [data-theme-mode="auto"] .fwrg-field input[type="date"] {
         color-scheme: dark;
     }
+
+    [data-theme-mode="auto"] .fwrg {
+        --fwrg-focus-ring: #8fc0f5;
+    }
+
+    [data-theme-mode="auto"] .fwrg-chart__bar {
+        background: var(--theme-color-brand, #00d7e3);
+    }
 }
 
 /* Matomo's list of goals: on tablets there is no room for the plugin's column, so the list scrolls in its card */
@@ -231,17 +318,6 @@
     .fwrg-field--goal {
         flex: 1 1 100%;
         max-width: none;
-    }
-
-    .fwrg-bars th,
-    .fwrg-bars td {
-        display: block;
-        width: auto;
-        padding: 0;
-    }
-
-    .fwrg-bars td {
-        margin-bottom: 8px;
     }
 
     /* one block per row, the name of the column before each value */
@@ -346,7 +422,7 @@
 
 .fwrg-feedback__thumb:focus-visible,
 .fwrg-feedback__support:focus-visible {
-    outline: 2px solid var(--theme-color-focus-ring, #0969da);
+    outline: 2px solid var(--fwrg-focus-ring);
     outline-offset: 2px;
 }
 

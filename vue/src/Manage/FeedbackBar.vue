@@ -25,7 +25,7 @@
         :aria-label="label(choice)"
         :aria-pressed="vote === choice ? 'true' : 'false'"
         :disabled="vote !== ''"
-        @click="send(choice)"
+        @click="send(choice, $event)"
       >
         <svg
           viewBox="0 0 24 24"
@@ -38,10 +38,15 @@
           <path :d="thumbPath" />
         </svg>
       </button>
-      <span class="fwrg-feedback__thanks" role="status">{{ thanks }}</span>
+      <span
+        class="fwrg-feedback__thanks"
+        role="status"
+        :title="thanks || undefined"
+      >{{ thanks }}</span>
     </template>
     <a
       v-if="feedback.supportUrl"
+      ref="support"
       class="fwrg-feedback__support"
       :href="feedback.supportUrl"
       target="_blank"
@@ -58,7 +63,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType } from 'vue';
+import { defineComponent, nextTick, PropType } from 'vue';
 import { AjaxHelper, translate } from 'CoreHome';
 
 const PLUGIN = 'FeinwerkRetroactiveGoals';
@@ -119,7 +124,9 @@ export default defineComponent({
       if (!this.vote) {
         return '';
       }
-      return this.vote === 'up' ? this.tr('FeedbackThanks') : this.tr('FeedbackThanksDown');
+      // "Write to us" only makes sense beside the support link
+      return this.vote === 'down' && this.feedback.supportUrl
+        ? this.tr('FeedbackThanksDown') : this.tr('FeedbackThanks');
     },
   },
   methods: {
@@ -129,7 +136,9 @@ export default defineComponent({
     label(choice: Vote): string {
       return choice === 'up' ? this.tr('FeedbackYes') : this.tr('FeedbackNo');
     },
-    send(vote: Vote) {
+    async send(vote: Vote, event: MouseEvent) {
+      // some screen readers report a click, but no pointer
+      const isByKeyboard = event.detail === 0 || (event as PointerEvent).pointerType === '';
       this.vote = vote;
       try {
         const stored = { version: this.feedback.version, vote };
@@ -143,6 +152,11 @@ export default defineComponent({
         { topic: this.topic, vote },
         { createErrorNotification: false, abortable: false },
       ).catch(() => undefined);
+      await nextTick();
+      const support = this.$refs.support as HTMLElement | undefined;
+      if (isByKeyboard && support) { // the thumb that had the focus is gone
+        support.focus({ preventScroll: true });
+      }
     },
   },
 });

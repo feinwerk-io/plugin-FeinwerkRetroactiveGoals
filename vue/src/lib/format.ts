@@ -42,6 +42,19 @@ export default class Format {
       .format(new Date(`${day}T00:00:00Z`));
   }
 
+  shortDay(day: string): string {
+    return this.part(day, { day: 'numeric', month: 'short' });
+  }
+
+  month(day: string): string {
+    return this.part(day, { month: 'short', year: 'numeric' });
+  }
+
+  private part(day: string, parts: Intl.DateTimeFormatOptions): string {
+    return new Intl.DateTimeFormat(this.language, { ...parts, timeZone: 'UTC' })
+      .format(new Date(`${day}T00:00:00Z`));
+  }
+
   range(from: string, to: string): string {
     return from === to ? this.day(from)
       : translate('FeinwerkRetroactiveGoals_Range', this.day(from), this.day(to));

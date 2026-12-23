@@ -24,41 +24,45 @@ export function daysBetween(from: string, to: string): number {
 }
 
 export interface Bar {
-  /** first day of the week or month, not before the period */
+  /** the day itself or the first day of the week or month, not before the period */
   from: string;
   to: string;
   conversions: number;
 }
 
+export type Unit = 'Day' | 'Week' | 'Month';
+
+const MAX_DAYS = 6 * 7;
 const MAX_WEEKS = 27;
 
-/** Too many weeks to take in at a glance: such a period is shown per month. */
-export function isLong(from: string, to: string): boolean {
-  return daysBetween(from, to) >= MAX_WEEKS * 7;
+/** What one bar of a period stands for, so that there are neither too few nor too many. */
+export function unitOf(from: string, to: string): Unit {
+  const days = daysBetween(from, to) + 1;
+  if (days <= MAX_DAYS) {
+    return 'Day';
+  }
+  return days <= MAX_WEEKS * 7 ? 'Week' : 'Month';
 }
 
-/** First day after the week (from Monday) or month the day is in. */
-function nextStart(day: string, byMonth: boolean): string {
+/** First day after the day, or after the week (from Monday) or month it is in. */
+function nextStart(day: string, unit: Unit): string {
   const date = parse(day);
-  if (byMonth) {
+  if (unit === 'Month') {
     return format(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)));
   }
-  return addDays(day, 7 - ((date.getUTCDay() + 6) % 7));
+  return addDays(day, unit === 'Day' ? 1 : 7 - ((date.getUTCDay() + 6) % 7));
 }
 
-/**
- * The conversions of a period per week, also weeks without any, or per
- * month for a long period.
- */
+/** The conversions of a period per day, week or month, also those without any. */
 export function bars(
   days: { date: string; conversions: number }[],
   from: string,
   to: string,
 ): Bar[] {
-  const byMonth = isLong(from, to);
+  const unit = unitOf(from, to);
   const result: Bar[] = [];
-  for (let start = from; start <= to; start = nextStart(start, byMonth)) {
-    const end = addDays(nextStart(start, byMonth), -1);
+  for (let start = from; start <= to; start = nextStart(start, unit)) {
+    const end = addDays(nextStart(start, unit), -1);
     result.push({ from: start, to: end < to ? end : to, conversions: 0 });
   }
   days.forEach((day) => {

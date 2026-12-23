@@ -38,6 +38,7 @@ class Controller extends \Piwik\Plugin\Controller
         $view->props = [
             'id-site' => $idSite,
             'initial-goal' => Common::getRequestVar('idGoal', 0, 'int'),
+            'starts-preview' => Common::getRequestVar('startPreview', 0, 'int') === 1,
             'goals' => self::api('getGoals', $idSite),
             'period' => self::api('getAvailablePeriod', $idSite),
             'initial-runs' => self::api('getRuns', $idSite),

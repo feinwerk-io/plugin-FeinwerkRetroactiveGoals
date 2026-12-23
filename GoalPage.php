@@ -125,6 +125,7 @@ class GoalPage
     {
         $url = 'index.php?' . Url::getQueryStringFromParameters([
             'module' => 'FeinwerkRetroactiveGoals', 'action' => 'index', 'idSite' => $idSite, 'period' => 'day', 'date' => 'yesterday', 'idGoal' => $idGoal,
+            'startPreview' => 1,
         ]);
         return '<a href="' . Common::sanitizeInputValue($url) . '">' . self::text($text) . '</a>';
     }

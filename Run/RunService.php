@@ -116,6 +116,7 @@ class RunService
         $run->login = $login;
         $run->created = $now->getDatetime();
         $this->runs->add($run);
+        $this->runs->deleteReplacedBy($run);
 
         return $run;
     }

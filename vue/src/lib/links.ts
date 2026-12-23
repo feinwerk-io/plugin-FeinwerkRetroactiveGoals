@@ -21,6 +21,14 @@ function reportingUrl(
     + `#?${MatomoUrl.stringify({ ...params, category, subcategory })}`;
 }
 
+/** Loading the page again or changing the website must not start the preview of a link again. */
+export function forgetStart(): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('startPreview');
+  window.history.replaceState(window.history.state, '', url.href);
+  MatomoUrl.url.value = url; // Matomo builds links to other pages from it
+}
+
 export function goalsUrl(): string {
   return `?${MatomoUrl.stringify({ ...MatomoUrl.urlParsed.value, module: 'Goals', action: 'manage' })}`;
 }
