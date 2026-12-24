@@ -6,13 +6,13 @@
   A question with thumbs up and down under the page, sent through the plugin's API method
   sendFeedback (the Matomo server talks to Feinwerk, never the browser), and a support link in a
   new tab. The request names no website. After a vote the thanks takes the place of question and
-  thumbs (is-voted).
+  thumbs (is-voted); after a thumb down it ends with the support link, which then stands only there.
 -->
 <template>
   <div
     v-if="feedback.enabled || feedback.supportUrl"
     class="fwrg-feedback"
-    :class="{ 'is-voted': vote !== '' }"
+    :class="{ 'is-voted': vote !== '', 'has-write-link': asksToWrite }"
   >
     <template v-if="feedback.enabled">
       <span class="fwrg-feedback__question" :title="question">{{ question }}</span>
@@ -21,7 +21,7 @@
         :key="choice"
         type="button"
         class="fwrg-feedback__thumb"
-        :title="label(choice)"
+        :title="vote ? undefined : label(choice)"
         :aria-label="label(choice)"
         :aria-pressed="vote === choice ? 'true' : 'false'"
         :disabled="vote !== ''"
@@ -41,11 +41,17 @@
       <span
         class="fwrg-feedback__thanks"
         role="status"
-        :title="thanks || undefined"
-      >{{ thanks }}</span>
+      >{{ thanks }}<template v-if="asksToWrite">{{ ' ' }}<a
+        ref="write"
+        class="fwrg-feedback__write"
+        :href="feedback.supportUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        :title="tr('SupportTitle')"
+      >{{ tr('FeedbackThanksDownLink') }}</a></template></span>
     </template>
     <a
-      v-if="feedback.supportUrl"
+      v-if="feedback.supportUrl && !asksToWrite"
       ref="support"
       class="fwrg-feedback__support"
       :href="feedback.supportUrl"
@@ -120,13 +126,14 @@ export default defineComponent({
     helpPath(): string {
       return HELP_PATH;
     },
+    asksToWrite(): boolean {
+      return this.feedback.enabled && this.vote === 'down' && !!this.feedback.supportUrl;
+    },
     thanks(): string {
       if (!this.vote) {
         return '';
       }
-      // "Write to us" only makes sense beside the support link
-      return this.vote === 'down' && this.feedback.supportUrl
-        ? this.tr('FeedbackThanksDown') : this.tr('FeedbackThanks');
+      return this.asksToWrite ? this.tr('FeedbackThanksDown') : this.tr('FeedbackThanks');
     },
   },
   methods: {
@@ -153,9 +160,9 @@ export default defineComponent({
         { createErrorNotification: false, abortable: false },
       ).catch(() => undefined);
       await nextTick();
-      const support = this.$refs.support as HTMLElement | undefined;
-      if (isByKeyboard && support) { // the thumb that had the focus is gone
-        support.focus({ preventScroll: true });
+      const link = (this.$refs.write || this.$refs.support) as HTMLElement | undefined;
+      if (isByKeyboard && link) { // the thumb that had the focus is gone
+        link.focus({ preventScroll: true });
       }
     },
   },

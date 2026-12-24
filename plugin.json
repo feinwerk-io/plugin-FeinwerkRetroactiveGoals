@@ -1,7 +1,7 @@
 {
     "name": "FeinwerkRetroactiveGoals",
     "description": "Fill a goal with past conversions: preview which earlier visits already reached it, add them to your Matomo reports, undo it if you change your mind.",
-    "version": "6.1.0",
+    "version": "6.2.0",
     "theme": false,
     "require": {
         "matomo": ">=6.0.0-b1,<7.0.0-b1",
@@ -27,5 +27,8 @@
         "historical data",
         "conversion tracking",
         "backfill"
-    ]
+    ],
+    "preview": {
+        "demo_url": "https://demo.feinwerk.io/demo/retroactive-goals"
+    }
 }

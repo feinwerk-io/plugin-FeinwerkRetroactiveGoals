@@ -2,7 +2,7 @@
 
 __Does the preview change my data?__
 
-No. It only reads the visits Matomo has already recorded. Conversions are added when you choose "Add conversions".
+No. It only reads the visits Matomo has already recorded. Conversions are added when you choose "Add conversions". A preview you do nothing with is deleted after 7 days.
 
 __How far back can I go?__
 

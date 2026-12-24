@@ -22,7 +22,10 @@
       <p class="fwrg-hint">{{ translate('FeinwerkRetroactiveGoals_ContinuesAlone') }}</p>
     </template>
 
-    <p v-if="run.is_working && ((canWork && !isFollowed) || run.status === 'preview')">
+    <p
+      v-if="run.is_working && ((canWork && !isFollowed) || run.status === 'preview')"
+      class="fwrg-decision"
+    >
       <button
         v-if="canWork && !isFollowed"
         type="button"
@@ -55,12 +58,12 @@
     </div>
 
     <p v-if="isEmpty && !run.skipped_days.length">
-      {{ translate('FeinwerkRetroactiveGoals_NothingFound') }}
+      {{ translate('FeinwerkRetroactiveGoals_NothingFound') }} {{ foundText }}
     </p>
     <template v-if="hasResult">
       <dl class="fwrg-numbers">
         <div>
-          <dt>{{ translate('Goals_ColumnConversions') }}</dt>
+          <dt>{{ translate('FeinwerkRetroactiveGoals_Conversions') }}</dt>
           <dd>{{ format.number(run.conversions) }}</dd>
         </div>
         <div v-if="run.revenue">

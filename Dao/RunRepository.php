@@ -94,20 +94,20 @@ class RunRepository
     }
 
     /**
-     * Deletes the user's earlier finished previews for the same goal and days. Read first and deleted by ID: a DELETE
+     * Deletes the user's earlier previews for the same goal and days, also one that still searches. Read first and deleted by ID: a DELETE
      * with all conditions would also wait for other runs of the website that a step holds at the moment.
      */
     public function deleteReplacedBy(Run $run): void
     {
         $replaced = array_column(Db::fetchAll(
             'SELECT idrun FROM ' . self::table() . '
-              WHERE idsite = ? AND idgoal = ? AND date_from = ? AND date_to = ? AND login = ? AND status = ? AND idrun < ?',
-            [$run->idSite, $run->idGoal, $run->dateFrom, $run->dateTo, $run->login, Run::PREVIEWED, $run->id]
+              WHERE idsite = ? AND idgoal = ? AND date_from = ? AND date_to = ? AND login = ? AND status IN (?, ?) AND idrun < ?',
+            [$run->idSite, $run->idGoal, $run->dateFrom, $run->dateTo, $run->login, Run::PREVIEW, Run::PREVIEWED, $run->id]
         ), 'idrun');
         if ($replaced) {
             Db::query(
-                'DELETE FROM ' . self::table() . ' WHERE idrun IN (' . Common::getSqlStringFieldsArray($replaced) . ') AND status = ?',
-                array_merge($replaced, [Run::PREVIEWED])
+                'DELETE FROM ' . self::table() . ' WHERE idrun IN (' . Common::getSqlStringFieldsArray($replaced) . ') AND status IN (?, ?)',
+                array_merge($replaced, [Run::PREVIEW, Run::PREVIEWED])
             );
         }
     }

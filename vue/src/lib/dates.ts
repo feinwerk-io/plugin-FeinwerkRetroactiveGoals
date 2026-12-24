@@ -28,6 +28,8 @@ export interface Bar {
   from: string;
   to: string;
   conversions: number;
+  /** the period begins or ends within this week or month, so its number is not comparable */
+  isPart: boolean;
 }
 
 export type Unit = 'Day' | 'Week' | 'Month';
@@ -53,17 +55,30 @@ function nextStart(day: string, unit: Unit): string {
   return addDays(day, unit === 'Day' ? 1 : 7 - ((date.getUTCDay() + 6) % 7));
 }
 
-/** The conversions of a period per day, week or month, also those without any. */
+function isStart(day: string, unit: Unit): boolean {
+  return unit === 'Day' || nextStart(addDays(day, -1), unit) === day;
+}
+
+/**
+ * The conversions of a period per day, week or month, also those without any.
+ * @param today the day of the search: when it is the last one, there was more to come
+ */
 export function bars(
   days: { date: string; conversions: number }[],
   from: string,
   to: string,
+  today: string,
 ): Bar[] {
   const unit = unitOf(from, to);
   const result: Bar[] = [];
   for (let start = from; start <= to; start = nextStart(start, unit)) {
     const end = addDays(nextStart(start, unit), -1);
-    result.push({ from: start, to: end < to ? end : to, conversions: 0 });
+    result.push({
+      from: start,
+      to: end < to ? end : to,
+      conversions: 0,
+      isPart: end > to || (end === to && to === today) || !isStart(start, unit),
+    });
   }
   days.forEach((day) => {
     const bar = result.find((entry) => day.date >= entry.from && day.date <= entry.to);

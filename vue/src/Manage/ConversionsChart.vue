@@ -11,7 +11,19 @@
 <template>
   <figure class="fwrg-chart">
     <figcaption>
-      {{ title }}
+      <span
+        class="fwrg-chart__title"
+        :class="{ 'is-replaced': hasFocus && !hasPart }"
+      >{{ title }}</span>
+      <span
+        v-if="hasPart"
+        class="fwrg-chart__hint"
+        :class="{ 'is-replaced': hasFocus }"
+        aria-hidden="true"
+      >
+        <span class="fwrg-chart__swatch" />
+        {{ translate('FeinwerkRetroactiveGoals_IncompletePeriod') }}
+      </span>
       <span v-if="hasFocus" class="fwrg-chart__focused" aria-hidden="true">
         {{ text(bars[current]) }}
       </span>
@@ -27,15 +39,16 @@
         v-for="(bar, index) in bars"
         :key="bar.from"
         class="fwrg-chart__column"
-        :title="text(bar)"
+        :title="fullText(bar)"
         :tabindex="index === current ? 0 : -1"
         @focus="focusOn(index)"
         @blur="hasFocus = false"
       >
-        <span class="fwrg-chart__text">{{ text(bar) }}</span>
+        <span class="fwrg-chart__text">{{ fullText(bar) }}</span>
         <span
           v-if="bar.conversions"
           class="fwrg-chart__bar"
+          :class="{ 'is-part': bar.isPart }"
           :style="{ height: `${(bar.conversions / bars[highest].conversions) * 100}%` }"
           aria-hidden="true"
         >
@@ -86,7 +99,8 @@ export default defineComponent({
       return unitOf(this.run.start_date, this.run.end_date);
     },
     bars(): Bar[] {
-      return bars(this.run.days, this.run.start_date, this.run.end_date);
+      const { run } = this;
+      return bars(run.days, run.start_date, run.end_date, run.created_local_time.substring(0, 10));
     },
     title(): string {
       return {
@@ -94,6 +108,10 @@ export default defineComponent({
         Week: translate('FeinwerkRetroactiveGoals_PerWeek'),
         Month: translate('FeinwerkRetroactiveGoals_PerMonth'),
       }[this.unit];
+    },
+    /** Why the first or last column can be low: only said when there is one with conversions. */
+    hasPart(): boolean {
+      return this.bars.some((bar) => bar.isPart && bar.conversions);
     },
     highest(): number {
       const numbers = this.bars.map((bar) => bar.conversions);
@@ -107,6 +125,12 @@ export default defineComponent({
   methods: {
     text(bar: Bar): string {
       return `${this.format.range(bar.from, bar.to)}: ${this.format.number(bar.conversions)}`;
+    },
+    /** With what the other columns only show. */
+    fullText(bar: Bar): string {
+      return bar.isPart
+        ? `${this.text(bar)} · ${translate('FeinwerkRetroactiveGoals_IncompletePeriod')}`
+        : this.text(bar);
     },
     /** Every label has the room of the columns up to the next one. */
     hasLabel(index: number): boolean {

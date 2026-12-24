@@ -35,7 +35,7 @@ class RunService
     /** runs with a period longer than this are split by the user; it keeps the processing of reports in bounds */
     public const MAX_DAYS = 400;
     private const DAYS_PER_STEP = 30;
-    private const DAYS_KEEP_PREVIEWS = 7;
+    public const DAYS_KEEP_PREVIEWS = 7;
     private const UNDOABLE = [Run::ADDING, Run::RECALCULATING, Run::DONE];
     private const BEFORE_ALL_DAYS = '1970-01-01 00:00:00';
 

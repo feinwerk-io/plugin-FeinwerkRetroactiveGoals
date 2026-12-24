@@ -19,14 +19,14 @@
 [data-theme-mode="dark"] .fwlogo {
     --fwlogo-core: #9fd8d2;
     --fwlogo-word: #e8e6e1;
-    --fwlogo-sub: #6b7180;
+    --fwlogo-sub: #8b91a0;
 }
 
 @media (prefers-color-scheme: dark) {
     [data-theme-mode="auto"] .fwlogo {
         --fwlogo-core: #9fd8d2;
         --fwlogo-word: #e8e6e1;
-        --fwlogo-sub: #6b7180;
+        --fwlogo-sub: #8b91a0;
     }
 }
 

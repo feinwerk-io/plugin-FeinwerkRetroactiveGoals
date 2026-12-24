@@ -13,6 +13,7 @@ use Piwik\API\Request;
 use Piwik\Container\StaticContainer;
 use Piwik\Plugin\ConsoleCommand;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Dao\RunRepository;
+use Piwik\Plugins\FeinwerkRetroactiveGoals\Run\Run as RunData;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Run\RunPresenter;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Run\RunService;
 
@@ -61,49 +62,58 @@ class Run extends ConsoleCommand
             ], []);
             $idRun = $preview['idrun'];
             $this->getOutput()->writeln("Run $idRun: searching {$preview['visits_total']} visits");
-            if (!$this->work($idSite, $idRun)) {
-                return self::FAILURE;
-            }
-        } elseif (!$add && !$undo && !$this->work($idSite, $idRun)) {
-            return self::FAILURE;
+            $run = $this->work($idSite, $idRun);
+        } else {
+            $run = $add || $undo ? $this->find($idSite, $idRun) : $this->work($idSite, $idRun);
         }
 
-        if ($add || $undo) {
+        if ($run && ($add || $undo)) {
             Request::processRequest(
                 'FeinwerkRetroactiveGoals.' . ($add ? 'addConversions' : 'undoRun'),
                 ['idSite' => $idSite, 'idRun' => $idRun, 'format' => 'original'],
                 []
             );
-            if (!$this->work($idSite, $idRun)) {
-                return self::FAILURE;
-            }
+            $run = $this->work($idSite, $idRun);
         }
-        $this->report($idSite, $idRun);
+        if (!$run) {
+            return self::FAILURE;
+        }
+        $this->report($run);
         return self::SUCCESS;
     }
 
-    private function work(int $idSite, int $idRun): bool
+    private function find(int $idSite, int $idRun): ?RunData
     {
         $run = StaticContainer::get(RunRepository::class)->find($idSite, $idRun);
         if ($run === null) {
-            $this->getOutput()->writeln("<error>The website $idSite has no run $idRun.</error>");
-            return false;
+            $this->getOutput()->writeln("<error>The website $idSite has no run $idRun. A preview is gone once it was discarded, a newer one for the same goal and period replaced it or it is older than " . RunService::DAYS_KEEP_PREVIEWS . ' days.</error>');
+        }
+        return $run;
+    }
+
+    /**
+     * @return RunData|null the run as it is stored now, null if the work could not be finished
+     */
+    private function work(int $idSite, int $idRun): ?RunData
+    {
+        $run = $this->find($idSite, $idRun);
+        if ($run === null) {
+            return null;
         }
         while (StaticContainer::get(RunService::class)->advance($run, 10)) {
             $this->getOutput()->writeln("  {$run->status}: {$run->visitsChecked} of {$run->visitsTotal} visits");
         }
         if ($run->error !== null) {
             $this->getOutput()->writeln("<error>Stopped: {$run->error}</error> Start the command again with --run=$idRun to go on.");
-            return false;
+            return null;
         }
-        return true;
+        return $this->find($idSite, $idRun); // it can be gone meanwhile
     }
 
-    private function report(int $idSite, int $idRun): void
+    private function report(RunData $run): void
     {
-        $run = StaticContainer::get(RunRepository::class)->find($idSite, $idRun);
         $data = StaticContainer::get(RunPresenter::class)->details($run);
-        $this->getOutput()->writeln("Run $idRun, goal '{$data['goal_name']}', {$data['start_date']} to {$data['end_date']}: {$data['status']}");
+        $this->getOutput()->writeln("Run {$run->id}, goal '{$data['goal_name']}', {$data['start_date']} to {$data['end_date']}: {$data['status']}");
         $this->renderTable(['Day', 'Conversions', 'Visits', 'Revenue'], array_map(static function (array $day): array {
             return [$day['date'], $day['conversions'], $day['visits'], $day['revenue']];
         }, $data['days']));
@@ -115,7 +125,7 @@ class Run extends ConsoleCommand
             $this->getOutput()->writeln("Not removed: {$day['conversions']} conversions on {$day['date']}, Matomo no longer has all data of its week, month or year");
         }
         if ($data['can_add']) {
-            $this->getOutput()->writeln("Nothing is changed yet. To add these conversions, run the command with --idsite=$idSite --run=$idRun --add");
+            $this->getOutput()->writeln("Nothing is changed yet. To add these conversions, run the command with --idsite={$run->idSite} --run={$run->id} --add");
         }
     }
 }
