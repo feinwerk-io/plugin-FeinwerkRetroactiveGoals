@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.3.0
+
+- New: goals on the visit duration. The conversion belongs to the first action after the visit became long enough, as for new visits.
+- Goals that count once per visit: when requests reach Matomo late, or the goal was already reached before the chosen period, the conversion is
+  now the one Matomo would have counted.
+
 ## 6.2.0
 
 - In 24 more languages, 29 in all, among them Dutch, Polish, Portuguese, Turkish, Japanese and Chinese.

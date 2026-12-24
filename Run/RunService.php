@@ -89,7 +89,7 @@ class RunService
     {
         $definition = GoalDefinition::fromMatomo($goal);
         if ($definition->unsupportedReason() !== null) {
-            throw new BadRequest("idGoal: the goal {$goal['idgoal']} cannot be calculated retroactively, its trigger is '{$definition->attribute}'. Possible are url, title, file, external_website, event_category, event_action and event_name.");
+            throw new BadRequest("idGoal: the goal {$goal['idgoal']} cannot be calculated retroactively, its trigger is '{$definition->attribute}'. Possible are url, title, file, external_website, event_category, event_action, event_name and visit_duration.");
         }
 
         $timezone = Site::getTimezoneFor($idSite);

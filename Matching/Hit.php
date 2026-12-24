@@ -18,7 +18,7 @@ class Hit
     public $idLinkVa;
     /** @var string UTC, as in log_link_visit_action */
     public $serverTime;
-    /** @var int */
+    /** @var int|null null for a site search, for which Matomo stores no URL */
     public $idActionUrl;
     /** @var int */
     public $buster;

@@ -10,6 +10,7 @@
 namespace Piwik\Plugins\FeinwerkRetroactiveGoals\Run;
 
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Dao\LogReader;
+use Piwik\Plugins\FeinwerkRetroactiveGoals\Fast\Candidates;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Matching\PatternMatcher;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Matching\VisitMatcher;
 
@@ -30,6 +31,8 @@ class Scanner
     private $logs;
     /** @var PatternMatcher */
     private $pattern;
+    /** @var Candidates */
+    private $candidates;
     /** @var int */
     private $visitsPerBlock;
     /** @var int */
@@ -42,11 +45,13 @@ class Scanner
     public function __construct(
         LogReader $logs,
         PatternMatcher $pattern,
+        Candidates $candidates,
         int $visitsPerBlock = self::VISITS_PER_BLOCK,
         int $actionsPerBlock = self::ACTIONS_PER_BLOCK
     ) {
         $this->logs = $logs;
         $this->pattern = $pattern;
+        $this->candidates = $candidates;
         $this->visitsPerBlock = $visitsPerBlock;
         $this->actionsPerBlock = $actionsPerBlock;
     }
@@ -57,35 +62,75 @@ class Scanner
         $block->cursorTime = $run->cursorTime;
         $block->cursorIdVisit = $run->cursorIdVisit;
 
-        $visits = $this->logs->getVisits(
-            $run->idSite,
-            $run->tsFrom,
-            $run->cursorTime,
-            $run->cursorIdVisit,
-            $this->visitsPerBlock
-        );
+        // conversions are added from Matomo's own tables alone
+        $candidates = $run->status === Run::PREVIEW ? $this->candidates->of($run) : null;
+        $isShortened = $candidates !== null && $candidates->covers($run->cursorTime, $run->cursorIdVisit);
+        if ($isShortened) {
+            $visits = $candidates->after($run->cursorTime, $run->cursorIdVisit, $this->visitsPerBlock);
+        } else {
+            $visits = $this->logs->getVisits(
+                $run->idSite,
+                $candidates === null ? $run->tsFrom : max($run->tsFrom, $candidates->asOf),
+                $run->cursorTime,
+                $run->cursorIdVisit,
+                $this->visitsPerBlock
+            );
+        }
+
+        $found = count($visits);
+        $visits = $visits ? $this->withinLimit($visits) : [];
+        $isEnd = $found < $this->visitsPerBlock && count($visits) === $found;
+        if ($visits) {
+            $last = end($visits);
+            $block->cursorTime = $last['visit_last_action_time'];
+            $block->cursorIdVisit = (int) $last['idvisit'];
+        }
+        $block->visitsChecked = count($visits);
+        $block->isLast = $isEnd && (!$isShortened || $candidates->isComplete);
+        if ($isEnd && !$isShortened && $candidates !== null && $candidates->asOf > $run->tsFrom) {
+            // now the visits the copy knows
+            $block->isLast = false;
+            $block->cursorTime = $candidates->asOf;
+            $block->cursorIdVisit = 0;
+        }
+        if ($run->status === Run::PREVIEW) {
+            $block->visitsChecked = self::checked($run, $block, $isShortened);
+            if ($block->isLast) {
+                $this->candidates->forget($run);
+            }
+        }
+        if ($isShortened) {
+            // a visit that went on after the time of the copy was among those read before
+            $ended = $this->logs->endedBefore(array_map('intval', array_column($visits, 'idvisit')), $candidates->asOf);
+            $visits = array_filter($visits, static function (array $visit) use ($ended): bool {
+                return isset($ended[(int) $visit['idvisit']]);
+            });
+        }
         if (!$visits) {
             return $block;
         }
 
-        $found = count($visits);
-        $visits = $this->withinLimit($visits);
-        $last = end($visits);
-        $block->cursorTime = $last['visit_last_action_time'];
-        $block->cursorIdVisit = (int) $last['idvisit'];
-        $block->visitsChecked = count($visits);
-        $block->isLast = $found < $this->visitsPerBlock && count($visits) === $found;
-
         $idVisits = array_map('intval', array_column($visits, 'idvisit'));
         $actions = $this->logs->getActions($idVisits);
         $conversions = $this->logs->getConversions($run->idGoal, $idVisits);
-        $this->compareNewActions($run, $actions);
+        $starts = [];
+        if ($run->goal->isVisitDuration()) {
+            $starts = $this->logs->getVisitStarts($idVisits);
+        } else {
+            $this->compareNewActions($run, $actions);
+        }
 
         $matcher = new VisitMatcher($run->goal, function (int $idAction): bool {
             return $this->matches[$idAction] ?? false;
         });
         foreach ($idVisits as $idVisit) {
-            $hits = $matcher->match($actions[$idVisit] ?? [], $conversions[$idVisit] ?? [], $run->tsFrom, $run->tsTo);
+            $hits = $matcher->match(
+                $actions[$idVisit] ?? [],
+                $conversions[$idVisit] ?? [],
+                $run->tsFrom,
+                $run->tsTo,
+                $starts[$idVisit] ?? ''
+            );
             if ($hits) {
                 $block->hits[$idVisit] = $hits;
             }
@@ -108,6 +153,24 @@ class Scanner
             }
         }
         return $visits;
+    }
+
+    /**
+     * How many visits lie between the last position and that of the block. With visits left out it is an estimate by the time
+     * that has passed; so that it never exceeds the total and ends there, the rest counts at the end.
+     */
+    private static function checked(Run $run, Block $block, bool $isShortened): int
+    {
+        $left = max(0, $run->visitsTotal - $run->visitsChecked);
+        if ($block->isLast) {
+            return $left;
+        }
+        if (!$isShortened) {
+            return min($left, $block->visitsChecked);
+        }
+        $time = strtotime($run->cursorTime) - strtotime($run->tsFrom);
+        $passed = $time > 0 ? (int) ($left * (strtotime($run->cursorTime) - strtotime($block->cursorTime)) / $time) : 0;
+        return min($left, max($block->visitsChecked, $passed));
     }
 
     /**

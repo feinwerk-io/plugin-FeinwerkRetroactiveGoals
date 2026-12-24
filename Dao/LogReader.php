@@ -44,6 +44,23 @@ class LogReader
         );
     }
 
+    /**
+     * @param int[] $idVisits
+     * @return array<int, bool> those that are still there and had their last action before the time, by idvisit
+     */
+    public function endedBefore(array $idVisits, string $time): array
+    {
+        if (!$idVisits) {
+            return [];
+        }
+        $rows = Db::fetchAll(
+            'SELECT idvisit FROM ' . Common::prefixTable('log_visit') . '
+              WHERE idvisit IN (' . self::ids($idVisits) . ') AND visit_last_action_time < ?',
+            [$time]
+        );
+        return array_fill_keys(array_map('intval', array_column($rows, 'idvisit')), true);
+    }
+
     public function countVisits(int $idSite, string $from, string $to): int
     {
         return (int) Db::fetchOne(
@@ -81,7 +98,8 @@ class LogReader
 
     /**
      * @param int[] $idVisits
-     * @return array<int, array[]> actions in their order by idvisit
+     * @return array<int, array[]> actions by idvisit, as they arrived: so Matomo decided which one converts, also when
+     *                             requests came late with an earlier time
      */
     public function getActions(array $idVisits): array
     {
@@ -91,7 +109,7 @@ class LogReader
                FROM ' . Common::prefixTable('log_link_visit_action') . ' lva
                LEFT JOIN ' . Common::prefixTable('log_action') . ' la ON la.idaction = lva.idaction_url
               WHERE lva.idvisit IN (' . self::ids($idVisits) . ')
-              ORDER BY lva.idvisit, lva.server_time, lva.idlink_va'
+              ORDER BY lva.idvisit, lva.idlink_va'
         );
         return self::byVisit($rows);
     }
@@ -118,17 +136,28 @@ class LogReader
         if (!$idActions) {
             return [];
         }
-        $prefixes = array_flip(PageUrl::$urlPrefixMap);
         $names = [];
         $rows = Db::fetchAll(
             'SELECT idaction, name, url_prefix FROM ' . Common::prefixTable('log_action') . '
               WHERE idaction IN (' . self::ids($idActions) . ')'
         );
         foreach ($rows as $row) {
-            $prefix = $row['url_prefix'] === null ? '' : ($prefixes[(int) $row['url_prefix']] ?? '');
-            $names[(int) $row['idaction']] = $prefix . $row['name'];
+            $names[(int) $row['idaction']] = self::completeName($row);
         }
         return $names;
+    }
+
+    /**
+     * @param int[] $idVisits
+     * @return array<int, string> time of the first action by idvisit, UTC
+     */
+    public function getVisitStarts(array $idVisits): array
+    {
+        $rows = Db::fetchAll(
+            'SELECT idvisit, visit_first_action_time FROM ' . Common::prefixTable('log_visit') . '
+              WHERE idvisit IN (' . self::ids($idVisits) . ')'
+        );
+        return array_map('strval', array_column($rows, 'visit_first_action_time', 'idvisit'));
     }
 
     /**
@@ -150,13 +179,15 @@ class LogReader
 
     /**
      * @param int[] $idLinkVas
-     * @param string $column the action that is looked for, a column of log_link_visit_action
+     * @param string $column the action that is looked for, a column of log_link_visit_action; where it is empty, as the
+     *                       URL of a site search or of a page view without a valid one, the action's name takes its place
+     *                       (the search term, the page title)
      * @return array<int, array{server_time: string, name: string}> by idlink_va; deleted actions are missing
      */
     public function getMatchedActions(array $idLinkVas, string $column): array
     {
         $rows = Db::fetchAll(
-            "SELECT idlink_va, server_time, `$column` AS idaction FROM " . Common::prefixTable('log_link_visit_action') . '
+            "SELECT idlink_va, server_time, COALESCE(NULLIF(`$column`, 0), idaction_name) AS idaction FROM " . Common::prefixTable('log_link_visit_action') . '
               WHERE idlink_va IN (' . self::ids($idLinkVas) . ')'
         );
         $names = $this->getActionNames(array_column($rows, 'idaction'));
@@ -165,6 +196,16 @@ class LogReader
             $actions[(int) $row['idlink_va']] = ['server_time' => $row['server_time'], 'name' => $names[(int) $row['idaction']] ?? ''];
         }
         return $actions;
+    }
+
+    /**
+     * @param array $row name and url_prefix of log_action
+     */
+    public static function completeName(array $row): string
+    {
+        $prefix = $row['url_prefix'] === null ? false : array_search((int) $row['url_prefix'], PageUrl::$urlPrefixMap, true);
+
+        return ($prefix === false ? '' : $prefix) . $row['name'];
     }
 
     private function optionalActionColumns(): string
