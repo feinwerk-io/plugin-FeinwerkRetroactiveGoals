@@ -64,7 +64,7 @@ class ConversionWriter
                     'server_time' => $hit->serverTime,
                     'idaction_url' => $hit->idActionUrl,
                     'idlink_va' => $hit->idLinkVa,
-                    'url' => $urls[$hit->idActionUrl] ?? '',
+                    'url' => $urls[(int) $hit->idActionUrl] ?? '',
                     'revenue' => $hit->revenue,
                     'pageviews_before' => min($hit->pageviewsBefore, 65535),
                 ] + ($channels[$idVisit] ?? []) + $visit;
@@ -262,7 +262,7 @@ class ConversionWriter
         $ids = [];
         foreach ($hitsByVisit as $hits) {
             foreach ($hits as $hit) {
-                $ids[$hit->idActionUrl] = $hit->idActionUrl;
+                $ids[(int) $hit->idActionUrl] = (int) $hit->idActionUrl;
             }
         }
         return $ids;

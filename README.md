@@ -17,7 +17,7 @@ still has the visits that reached it. Feinwerk Retroactive Goals searches these 
 - **Undo:** every run is listed with who started it, when, the goal, the period and the number of conversions. Undo
   removes exactly the conversions of that run.
 
-Works for goals on page URLs, page titles, downloads, links to external websites and events.
+Works for goals on page URLs, page titles, downloads, links to external websites, events and the visit duration.
 
 **Get started:** *Administration › Websites › Retroactive Goals*, choose a goal and *Show preview*.
 
@@ -87,8 +87,10 @@ You need write access to the website for the preview and admin access to add or 
   with a channel, up to six months back.
 - **The overall conversion rate changes too:** visits with an added conversion count as converted visits.
 - **Removed URL parameters:** Matomo does not store the parameters you excluded, so a goal that looks for one finds nothing.
-- **Not possible:** goals triggered by your own tracking code leave no trace in earlier visits. Ecommerce orders and
-  goals on the visit duration are not part of the plugin.
+- **Visit duration:** as Matomo does it, the time from the first action of a visit to a later one counts (a page view, an event, a download).
+  Time spent reading the last page is not part of it, also when the visits log shows a longer visit.
+- **Not possible:** goals triggered by your own tracking code leave no trace in earlier visits. Ecommerce orders are
+  not part of the plugin.
 
 ## FAQ
 
@@ -106,11 +108,11 @@ again. This works as long as Matomo still has the visits and reports of these da
 
 **Can a conversion be counted twice?**
 No. Visits that already have a conversion for the goal are left out, also when periods overlap or you run the preview
-again. If the goal may convert more than once per visit, the same applies to each page view, download, link or event.
+again. If the goal may convert more than once per visit, the same applies to each action.
 
 **Which goals work?**
-Goals on page URLs, page titles, downloads, links to external websites and events. Goals triggered by your own tracking
-code, goals on the visit duration and ecommerce orders do not work.
+Goals on page URLs, page titles, downloads, links to external websites, events and the visit duration. Goals triggered by
+your own tracking code and ecommerce orders do not work.
 
 **Do other numbers change as well?**
 The conversion rates do: visits with an added conversion now count as converted visits. The numbers of visits, pages and

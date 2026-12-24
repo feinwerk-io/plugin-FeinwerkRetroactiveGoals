@@ -14,11 +14,11 @@ Yes, every run has its own "Undo". It removes exactly the conversions of that ru
 
 __Can a conversion be counted twice?__
 
-No. Visits that already have a conversion for the goal are left out, also when periods overlap or you run the preview again. If the goal may convert more than once per visit, the same applies to each page view, download, link or event.
+No. Visits that already have a conversion for the goal are left out, also when periods overlap or you run the preview again. If the goal may convert more than once per visit, the same applies to each action.
 
 __Which goals work?__
 
-Goals on page URLs, page titles, downloads, links to external websites and events. Goals triggered by your own tracking code, goals on the visit duration and ecommerce orders do not work.
+Goals on page URLs, page titles, downloads, links to external websites, events and the visit duration. Goals triggered by your own tracking code and ecommerce orders do not work.
 
 __Do other numbers change as well?__
 

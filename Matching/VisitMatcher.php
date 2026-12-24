@@ -37,19 +37,24 @@ class VisitMatcher
     }
 
     /**
-     * @param array $actions all actions of the visit in their order: rows of log_link_visit_action plus url_type, the
+     * @param array $actions all actions of the visit in the order of their arrival: rows of log_link_visit_action plus url_type, the
      *                       log_action.type of idaction_url
      * @param array $existing the visit's conversions of this goal: idlink_va, server_time, buster
      * @param string $from first moment that counts, UTC
      * @param string $to first moment that no longer counts, UTC
+     * @param string $visitStart time of the visit's first action, UTC, only needed for goals on the visit duration
      * @return Hit[]
      */
-    public function match(array $actions, array $existing, string $from, string $to): array
+    public function match(array $actions, array $existing, string $from, string $to, string $visitStart = ''): array
     {
         if (!$this->goal->allowMultiple && $existing) {
             return [];
         }
 
+        $counted = [];
+        foreach ($existing as $conversion) {
+            $counted[empty($conversion['idlink_va']) ? $conversion['server_time'] : (int) $conversion['idlink_va']] = true;
+        }
         $busters = array_fill_keys(array_map('intval', array_column($existing, 'buster')), true);
         $hits = [];
         $pageviews = 0;
@@ -58,18 +63,22 @@ class VisitMatcher
             if (self::isPageview($action)) {
                 $pageviews++;
             }
-            if ($action['server_time'] < $from || $action['server_time'] >= $to) {
+            $converts = $this->goal->isVisitDuration()
+                ? $this->isLongEnough($visitStart, $action['server_time']) : $this->matchesAction($action);
+            if (!$converts || isset($counted[(int) $action['idlink_va']]) || isset($counted[$action['server_time']])) {
                 continue;
             }
-            $idAction = $this->idActionToMatch($action);
-            if ($idAction === null || !($this->matchesPattern)($idAction) || self::hasConversion($action, $existing)) {
+            if ($action['server_time'] < $from || $action['server_time'] >= $to) {
+                if (!$this->goal->allowMultiple) {
+                    return []; // its one conversion belongs to a day outside the period
+                }
                 continue;
             }
 
             $hit = new Hit();
             $hit->idLinkVa = (int) $action['idlink_va'];
             $hit->serverTime = $action['server_time'];
-            $hit->idActionUrl = (int) $action['idaction_url'];
+            $hit->idActionUrl = $action['idaction_url'] === null ? null : (int) $action['idaction_url'];
             $hit->revenue = $this->revenue($action);
             $hit->pageviewsBefore = $pageviews;
             $hit->buster = 0;
@@ -86,7 +95,8 @@ class VisitMatcher
     }
 
     /**
-     * The column of log_link_visit_action with the value the goal looks at.
+     * The column of log_link_visit_action with the value the goal looks at, for the visit duration the page it was
+     * reached on.
      */
     public static function columnToMatch(GoalDefinition $goal): string
     {
@@ -100,6 +110,21 @@ class VisitMatcher
                 return 'idaction_name';
         }
         return 'idaction_url';
+    }
+
+    private function matchesAction(array $action): bool
+    {
+        $idAction = $this->idActionToMatch($action);
+        return $idAction !== null && ($this->matchesPattern)($idAction);
+    }
+
+    /**
+     * Like the tracker, which compares the time since the visit's first action with every action of any kind.
+     */
+    private function isLongEnough(string $visitStart, string $time): bool
+    {
+        return $visitStart !== ''
+            && (strtotime($time . ' UTC') - strtotime($visitStart . ' UTC')) / 60 > (float) $this->goal->pattern;
     }
 
     /**
@@ -144,19 +169,6 @@ class VisitMatcher
             return false;
         }
         return (int) $action['idaction_url'] === 0 || (int) $action['url_type'] === self::TYPE_PAGE_URL;
-    }
-
-    private static function hasConversion(array $action, array $existing): bool
-    {
-        foreach ($existing as $conversion) {
-            $same = empty($conversion['idlink_va'])
-                ? $conversion['server_time'] === $action['server_time']
-                : (string) $conversion['idlink_va'] === (string) $action['idlink_va'];
-            if ($same) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private function revenue(array $action): float

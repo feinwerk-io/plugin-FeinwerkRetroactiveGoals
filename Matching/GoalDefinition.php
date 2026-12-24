@@ -21,9 +21,10 @@ class GoalDefinition
     public const EVENT_CATEGORY = 'event_category';
     public const EVENT_ACTION = 'event_action';
     public const EVENT_NAME = 'event_name';
+    /** the visit lasts longer than the pattern says, in minutes */
+    public const VISIT_DURATION = 'visit_duration';
 
     public const REASON_MANUAL = 'manually';
-    public const REASON_VISIT_DURATION = 'visit_duration';
     public const REASON_UNKNOWN = 'unknown';
 
     private const PATTERN_TYPES = ['contains', 'exact', 'regex'];
@@ -95,6 +96,11 @@ class GoalDefinition
         return in_array($this->attribute, [self::EVENT_CATEGORY, self::EVENT_ACTION, self::EVENT_NAME], true);
     }
 
+    public function isVisitDuration(): bool
+    {
+        return $this->attribute === self::VISIT_DURATION;
+    }
+
     /**
      * Why earlier visits cannot be searched for this goal (one of the REASON_ constants), or null if they can.
      */
@@ -103,8 +109,8 @@ class GoalDefinition
         if ($this->attribute === 'manually') {
             return self::REASON_MANUAL;
         }
-        if ($this->attribute === 'visit_duration') {
-            return self::REASON_VISIT_DURATION;
+        if ($this->isVisitDuration()) {
+            return $this->patternType === 'greater_than' && is_numeric($this->pattern) ? null : self::REASON_UNKNOWN;
         }
         $known = $this->isEvent()
             || in_array($this->attribute, [self::URL, self::TITLE, self::DOWNLOAD, self::OUTLINK], true);

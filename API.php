@@ -57,9 +57,9 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite ID of the website.
      * @return array[] One entry per goal: `idgoal` (int), `name` (string), `match_attribute` (string, what triggers the
      *                 goal), `is_supported` (bool) and `reason` (string or null, why not: `manually` = triggered by the
-     *                 website's own code, which leaves no trace in earlier visits; `visit_duration` = goals on the visit
-     *                 duration are not supported; `unknown` = a trigger this plugin does not know). Lists over HTTP are
-     *                 cut at 100 entries unless `filter_limit` says otherwise (`-1` = all).
+     *                 website's own code, which leaves no trace in earlier visits; `unknown` = a trigger or condition this
+     *                 plugin does not know). Lists over HTTP are cut at 100 entries unless `filter_limit` says
+     *                 otherwise (`-1` = all).
      */
     public function getGoals(int $idSite): array
     {
@@ -120,8 +120,8 @@ class API extends \Piwik\Plugin\API
     }
 
     /**
-     * Works on a run for about three seconds and returns its new state. Call it again as long as `is_working` is true
-     * and `error` is null. After an error stop calling it: the reason is in `error`, and the hourly task tries the step
+     * Works on a run for about three seconds and returns its new state. A step that has begun is finished first, which can
+     * take longer on large websites. Call it again as long as `is_working` is true and `error` is null. After an error stop calling it: the reason is in `error`, and the hourly task tries the step
      * again. Without any calls that task goes on with the run too. A preview that was discarded, or replaced by a newer one
      * of the same user for the same goal and days, answers with HTTP 400 'has no run'. Needs write access for a preview,
      * admin access while conversions are added or removed.
@@ -163,7 +163,8 @@ class API extends \Piwik\Plugin\API
      *               `kept_days` (`date`, `conversions`: the reports still count them after the undo, for the same reason;
      *               such a day is no longer in `skipped_days`) and `examples`
      *               (the latest ten: `idvisit`, `server_time` in UTC, `local_time` in the website's time zone, `matched` =
-     *               the URL, title or event name that reached the goal, `revenue`; empty if the visits log is disabled).
+     *               the URL, title or event name that reached the goal, for a goal on the visit duration the address of the page,
+     *               download or outlink of the action that did, or its search term or title where it has none, `revenue`; empty if the visits log is disabled).
      */
     public function getRun(int $idSite, int $idRun): array
     {

@@ -23,7 +23,7 @@ class FeinwerkRetroactiveGoals extends \Piwik\Plugin
     private const OWN_TEXTS = [
         'PluginName', 'Intro', 'NoGoal', 'NoSupportedGoal', 'NoRawData', 'LastDays',
         'AsFarAsPossible', 'OwnPeriod', 'AtMost', 'From', 'To', 'Range', 'StartPreview',
-        'AvailableFrom', 'Reason_manually', 'Reason_visit_duration', 'Reason_unknown', 'TooLong',
+        'AvailableFrom', 'Reason_manually', 'Reason_unknown', 'TooLong',
         'RequestFailed', 'ConnectionLost', 'Stopped', 'TryAgain', 'ContinuesAlone', 'HourlyTasks', 'Working_preview', 'Working_adding',
         'Status_preview', 'Status_previewed', 'Status_adding', 'Status_recalculating', 'Status_done',
         'Status_undoing', 'Status_recalculating_undo', 'Status_undone', 'Added', 'Undone', 'KeptDays', 'ShowReport',
