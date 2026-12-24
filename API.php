@@ -95,8 +95,8 @@ class API extends \Piwik\Plugin\API
 
     /**
      * Starts a preview: a search for visits that reached the goal without a conversion. It changes nothing in Matomo's
-     * data. Continue with `continueRun`. It replaces your earlier finished previews for the same goal and days. Needs
-     * write access.
+     * data. Continue with `continueRun`. It replaces your earlier previews for the same goal and days, also one that
+     * is still running. Needs write access.
      *
      * @param int $idSite ID of the website.
      * @param int $idGoal ID of the goal, one that `getGoals` lists as supported.
@@ -122,8 +122,9 @@ class API extends \Piwik\Plugin\API
     /**
      * Works on a run for about three seconds and returns its new state. Call it again as long as `is_working` is true
      * and `error` is null. After an error stop calling it: the reason is in `error`, and the hourly task tries the step
-     * again. Without any calls that task goes on with the run too. Needs write access for a preview, admin access
-     * while conversions are added or removed.
+     * again. Without any calls that task goes on with the run too. A preview that was discarded, or replaced by a newer one
+     * of the same user for the same goal and days, answers with HTTP 400 'has no run'. Needs write access for a preview,
+     * admin access while conversions are added or removed.
      *
      * @param int $idSite ID of the website.
      * @param int $idRun ID of the run.
@@ -277,7 +278,10 @@ class API extends \Piwik\Plugin\API
     {
         $run = $this->runs->find($idSite, $idRun);
         if ($run === null) {
-            throw new BadRequest("idRun: the website $idSite has no run $idRun.");
+            throw new BadRequest(
+                "idRun: the website $idSite has no run $idRun. A preview is gone once it was discarded, a newer one replaced it or it is older than "
+                . RunService::DAYS_KEEP_PREVIEWS . ' days: please start a new preview.'
+            );
         }
         return $run;
     }

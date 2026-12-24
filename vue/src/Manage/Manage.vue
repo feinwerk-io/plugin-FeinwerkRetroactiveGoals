@@ -87,6 +87,7 @@
         {{ error }}
       </div>
 
+      <ActivityIndicator v-if="isLoading && !isResultShown" :loading="true" />
       <p class="fwrg-announcement" role="status">{{ announcement }}</p>
       <RunResult
         v-if="run && isResultShown"
@@ -142,7 +143,7 @@
 <script lang="ts">
 import { defineComponent, nextTick, PropType } from 'vue';
 import {
-  ContentBlock, Matomo, MatomoDialog, translate,
+  ActivityIndicator, ContentBlock, Matomo, MatomoDialog, translate,
 } from 'CoreHome';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import RunList from './RunList.vue';
@@ -172,6 +173,8 @@ interface State {
   askedBy: HTMLElement | null;
   /** a click is being processed */
   isBusy: boolean;
+  /** a run was asked for and has not come yet; large websites take a moment */
+  isLoading: boolean;
   /** the page is at work on the shown run or watches it */
   isFollowing: boolean;
   /** counts what the user opens or starts, so that an answer for something else is dropped */
@@ -183,7 +186,7 @@ interface State {
 
 export default defineComponent({
   components: {
-    ContentBlock, FeedbackBar, MatomoDialog, RunList, RunResult,
+    ActivityIndicator, ContentBlock, FeedbackBar, MatomoDialog, RunList, RunResult,
   },
   props: {
     idSite: { type: Number, required: true },
@@ -212,6 +215,7 @@ export default defineComponent({
       isAsking: false,
       askedBy: null,
       isBusy: false,
+      isLoading: false,
       isFollowing: false,
       turn: 0,
       listTurn: 0,
@@ -238,7 +242,7 @@ export default defineComponent({
     }
     if (unfinished) {
       const isWanted = !this.initialGoal || this.initialGoal === unfinished.idgoal;
-      this.request(() => this.load(unfinished, isWanted), 'never');
+      this.request(() => this.load(unfinished, isWanted), 'never', isWanted);
     }
   },
   beforeUnmount() {
@@ -282,14 +286,16 @@ export default defineComponent({
       return lastDays(this.period.max_days, this.firstDay, this.lastDay);
     },
     periodHint(): string {
-      const hints = this.span === 'own' ? [] : [`${this.format.range(this.start, this.end)}.`];
+      const range = this.span === 'own' ? '' : this.format.range(this.start, this.end);
+      const hints: string[] = [];
       if (this.span === 'own' || this.start > this.firstDay) {
         hints.push(translate('FeinwerkRetroactiveGoals_AvailableFrom', this.format.day(this.firstDay)));
       }
       if (this.span === 'max' && this.start > this.firstDay) {
         hints.push(translate('FeinwerkRetroactiveGoals_AtMost', `${this.period.max_days}`));
       }
-      return hints.join(' ');
+      // no full stop after the range: dates of some languages end with one
+      return [range, hints.join(' ')].filter((text) => text).join(' · ');
     },
     spans(): number[] {
       return this.firstDay ? spansWithin(this.firstDay, this.lastDay) : [];
@@ -314,7 +320,7 @@ export default defineComponent({
       }
       if (run.status === 'previewed') {
         return run.conversions || run.skipped_days.length
-          ? `${translate('Goals_ColumnConversions')}: ${this.format.number(run.conversions)}`
+          ? `${translate('FeinwerkRetroactiveGoals_Conversions')}: ${this.format.number(run.conversions)}`
           : translate('FeinwerkRetroactiveGoals_NothingFound');
       }
       return translate(`FeinwerkRetroactiveGoals_Status_${run.status}`);
@@ -334,11 +340,23 @@ export default defineComponent({
         : `${goal.name} (${translate(`FeinwerkRetroactiveGoals_Reason_${goal.reason}`)})`;
     },
     setPeriod() {
-      if (this.span === 'own' || !this.firstDay) {
-        return;
+      if (this.span !== 'own' && this.firstDay) {
+        Object.assign(this, this.daysOf(this.span));
       }
-      const days = this.span === 'max' ? this.period.max_days : Number(this.span);
-      Object.assign(this, lastDays(days, this.firstDay, this.lastDay));
+    },
+    daysOf(span: string): { start: string, end: string } {
+      const days = span === 'max' ? this.period.max_days : Number(span);
+      return lastDays(days, this.firstDay, this.lastDay);
+    },
+    /** The choice that stands for the days of a run today. */
+    spanOf(run: RunOverview): string {
+      if (!this.firstDay) {
+        return 'own';
+      }
+      return [...this.spans.map((days) => `${days}`), 'max'].find((span) => {
+        const { start, end } = this.daysOf(span);
+        return start === run.start_date && end === run.end_date;
+      }) || 'own';
     },
     canWorkOn(run: RunOverview): boolean {
       return run.is_working && (this.isAdmin || run.status === 'preview');
@@ -348,10 +366,26 @@ export default defineComponent({
         this.error = translate('FeinwerkRetroactiveGoals_TooLong', `${this.period.max_days}`);
         return Promise.resolve();
       }
+      const { run } = this;
+      if (run && this.isFollowing && run.status === 'preview' && this.isSamePreview(run)) {
+        const result = this.result();
+        if (result) {
+          result.show(); // a new one would begin again
+        }
+        return Promise.resolve();
+      }
       return this.request(
         () => startPreview(this.idSite, this.idGoal, this.start, this.end),
         moves,
       );
+    },
+    /** Whether the user's preview of what is chosen in the form is meant. */
+    isSamePreview(run: RunOverview): boolean {
+      return run.idgoal === this.idGoal && run.start_date === this.start
+        && run.end_date === this.end && run.login === Matomo.userLogin;
+    },
+    result(): { show(): void, isInView(): boolean } | null {
+      return this.$refs.result as { show(): void, isInView(): boolean } | null;
     },
     lookFurtherBack() {
       this.span = 'max';
@@ -374,7 +408,9 @@ export default defineComponent({
         this.idGoal = run.idgoal;
       }
       if (this.start !== run.start_date || this.end !== run.end_date) {
-        Object.assign(this, { span: 'own', start: run.start_date, end: run.end_date });
+        Object.assign(this, {
+          span: this.spanOf(run), start: run.start_date, end: run.end_date,
+        });
       }
       return run;
     },
@@ -442,17 +478,25 @@ export default defineComponent({
     /**
      * Shows the run a request returns and follows it until it waits for a decision.
      * @param moves whether the page and the focus move to the result
+     * @param isAwaited whether the user waits for a result under the form
      */
-    async request(start: () => Promise<Run>, moves: Moves = 'always') {
+    async request(start: () => Promise<Run>, moves: Moves = 'always', isAwaited = true) {
       if (this.isBusy) {
         return;
       }
       this.turn += 1;
       const { turn } = this;
+      let started: Run | null = null;
       const isAnswered = await this.guarded(async () => {
-        this.show(await start());
+        this.isLoading = isAwaited;
+        try {
+          started = await start();
+          this.show(started);
+        } finally {
+          this.isLoading = false;
+        }
         await nextTick();
-        const result = this.$refs.result as { show(): void, isInView(): boolean } | null;
+        const result = this.result();
         if (result && (moves === 'always' || (moves === 'unless-visible' && !result.isInView()))) {
           result.show();
         }
@@ -461,7 +505,7 @@ export default defineComponent({
         await this.catchUp(turn);
         return;
       }
-      await this.follow(turn);
+      await this.follow(turn, started);
     },
     /** After a request that failed: the shown run may have changed, or the request did arrive. */
     async catchUp(turn: number) {
@@ -469,8 +513,9 @@ export default defineComponent({
       if (!run) {
         return;
       }
+      let latest: Run;
       try {
-        const latest = await onRun('getRun', this.idSite, run.idrun);
+        latest = await onRun('getRun', this.idSite, run.idrun);
         if (turn !== this.turn) {
           return;
         }
@@ -486,40 +531,62 @@ export default defineComponent({
         }
         return;
       }
-      await this.follow(turn);
+      await this.follow(turn, latest);
     },
-    async follow(turn: number) {
+    /** @param followed the run this is about, also when the list has lost it meanwhile */
+    async follow(turn: number, followed: Run | null) {
+      let failure = '';
       try {
-        while (turn === this.turn && this.run && this.isFollowing) {
-          const { run } = this;
-          const canWork = this.canWorkOn(run);
-          // eslint-disable-next-line no-await-in-loop
-          const next = await onRun(canWork ? 'continueRun' : 'getRun', this.idSite, run.idrun);
-          if (turn !== this.turn) {
-            return;
-          }
-          this.show(next);
-          if (next.is_working && next.status === run.status
-            && next.visits_checked === run.visits_checked
-            && next.days_left === run.days_left) {
-            // the hourly task or another page is at work
-            // eslint-disable-next-line no-await-in-loop
-            await new Promise((resolve) => { setTimeout(resolve, WAIT_FOR_OTHERS); });
-          }
-        }
-        if (turn === this.turn) {
-          await this.reload();
-        }
+        await this.workOn(turn);
       } catch (e) {
-        if (turn === this.turn) {
-          this.error = (e as Error).message;
-          await this.reload().catch(() => undefined);
+        failure = (e as Error).message;
+      }
+      if (turn !== this.turn) {
+        return;
+      }
+      try {
+        await this.reload();
+      } catch (e) {
+        failure = failure || (e as Error).message;
+      }
+      if (turn !== this.turn) {
+        return;
+      }
+      const newer = this.replacementOf(followed);
+      if (newer && !this.isBusy) {
+        await this.request(() => this.load(newer, false), 'never', false);
+      } else if (failure) {
+        this.error = failure;
+      }
+      if (turn === this.turn) {
+        this.isFollowing = false;
+      }
+    },
+    async workOn(turn: number) {
+      while (turn === this.turn && this.run && this.isFollowing) {
+        const { run } = this;
+        const canWork = this.canWorkOn(run);
+        // eslint-disable-next-line no-await-in-loop
+        const next = await onRun(canWork ? 'continueRun' : 'getRun', this.idSite, run.idrun);
+        if (turn !== this.turn) {
+          return;
         }
-      } finally {
-        if (turn === this.turn) {
-          this.isFollowing = false;
+        this.show(next);
+        if (next.is_working && next.status === run.status
+          && next.visits_checked === run.visits_checked
+          && next.days_left === run.days_left) {
+          // the hourly task or another page is at work
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => { setTimeout(resolve, WAIT_FOR_OTHERS); });
         }
       }
+    },
+    /** The same preview, started again in another tab: it has taken the place of this one. */
+    replacementOf(run: Run | null): RunOverview | undefined {
+      return !run || this.run ? undefined : this.runs.find((other) => other.idrun > run.idrun
+        && ['preview', 'previewed'].includes(other.status) && other.idgoal === run.idgoal
+        && other.start_date === run.start_date && other.end_date === run.end_date
+        && other.login === run.login);
     },
     async reload() {
       this.listTurn += 1;

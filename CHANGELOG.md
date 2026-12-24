@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.2.0
+
+- In 24 more languages, 29 in all, among them Dutch, Polish, Portuguese, Turkish, Japanese and Chinese.
+- Requires Matomo 5.12 or later.
+- Chart: the current day and weeks or months that are only partly in the period look paler and are named as incomplete, so a low last column
+  no longer looks like a drop.
+- A new preview also replaces your earlier one for the same goal and period while that one is still searching, for example in another tab.
+  That tab then goes on with the new one.
+- List of runs: "Show" keeps your choice of the period, for example "Last 90 days", if it stands for the same days.
+- When a preview finds nothing, it says how many visits it checked.
+- The entry in the menu now stands right after "Goals".
+- Goals list: with the column for past conversions, long languages no longer push the list out of its box in smaller windows.
+- Phone: the chart stays in place when a column gets the focus.
+- Dark mode: the small text in the Feinwerk logo is easier to read.
+- Question at the end of the page: after "No, something is wrong" the reply itself links to our contact form; thumbs and links are easier to hit and to see with the keyboard.
+- Undoing: clearer texts in English, Spanish and Italian.
+- A preview that a newer one has replaced says so when you still try to add its conversions.
+
 ## 5.1.0
 
 - Preview: a column chart shows when conversions are missing, per day, week or month; it replaces the long list of weeks.

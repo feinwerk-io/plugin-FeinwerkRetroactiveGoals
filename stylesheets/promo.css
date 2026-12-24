@@ -4,6 +4,17 @@
  * variables or mixins) and follows dark mode where Matomo has one (5.12+).
  */
 
+/* Matomo's focus colour has about 3:1 on dark surfaces, this one more than 6:1 */
+[data-theme-mode="dark"] {
+    --fw-focus-ring: #8fc0f5;
+}
+
+@media (prefers-color-scheme: dark) {
+    [data-theme-mode="auto"] {
+        --fw-focus-ring: #8fc0f5;
+    }
+}
+
 /* shown once javascripts/promo.js has checked the 30-day dismissal and the one-per-page rule, so nothing flashes */
 .fwpromo-line:not([data-fwpromo-ready]),
 .fwpromo-box:not([data-fwpromo-ready]) {
@@ -160,8 +171,26 @@
 
 .fwpromo-line__link,
 .fwpromo-box__link {
+    display: inline-block;
     color: var(--theme-color-link, #1976d2);
     text-decoration: underline;
+}
+
+/* 24 px high for a finger; the negative margin keeps line and box as they are */
+.fwpromo-line .fwpromo-line__link {
+    margin: -4px 0;
+    padding: 4px 0;
+}
+
+.fwpromo-box .fwpromo-box__link {
+    margin: -2px 0;
+    padding: 2px 0;
+}
+
+.fwpromo-line a.fwpromo-line__link:focus-visible,
+.fwpromo-box a.fwpromo-box__link:focus-visible {
+    outline: 2px solid var(--fw-focus-ring, var(--theme-color-focus-ring, #0969da));
+    outline-offset: 1px;
 }
 
 .fwpromo-line__dismiss,
@@ -188,7 +217,7 @@
 
 .fwpromo-line__dismiss:focus-visible,
 .fwpromo-box__dismiss:focus-visible {
-    outline: 2px solid var(--theme-color-focus-ring, #0969da);
+    outline: 2px solid var(--fw-focus-ring, var(--theme-color-focus-ring, #0969da));
     outline-offset: 2px;
 }
 

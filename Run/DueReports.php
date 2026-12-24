@@ -37,7 +37,7 @@ class DueReports
     /** where the last round stopped, and when errors were logged */
     public const OPTION = 'fwRetroactiveGoals_DueReport';
     private const DAY = 86400;
-    /** Matomo keeps numbers of its own for these visits, in 5.0.0 only for the first two */
+    /** Matomo keeps numbers of its own for these visits */
     private const VISITOR_SEGMENTS = [
         'Piwik\Plugins\VisitFrequency\API::NEW_VISITOR_SEGMENT',
         'Piwik\Plugins\VisitFrequency\API::RETURNING_VISITOR_SEGMENT',

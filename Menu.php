@@ -23,9 +23,9 @@ class Menu extends \Piwik\Plugin\Menu
 
         $idSite = Common::getRequestVar('idSite', (new UserPreferences())->getDefaultWebsiteId(), 'int');
         if ($idSite > 0 && Piwik::isUserHasWriteAccess($idSite)) {
-            // next to Matomo's "Goals" (40 in Matomo 5.0), before "Custom Dimensions" (41); newer versions take whole numbers only
+            // right after Matomo's "Goals"
             // Matomo's menu keeps the parameters of the open page: the entry must not start the preview of a link again
-            $menu->addMeasurableItem('FeinwerkRetroactiveGoals_PluginName', $this->urlForAction('index', ['idSite' => $idSite, 'startPreview' => null]), 40);
+            $menu->addMeasurableItem('FeinwerkRetroactiveGoals_PluginName', $this->urlForAction('index', ['idSite' => $idSite, 'startPreview' => null]), 16);
         }
     }
 

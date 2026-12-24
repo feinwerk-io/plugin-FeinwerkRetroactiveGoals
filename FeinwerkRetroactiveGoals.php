@@ -28,13 +28,13 @@ class FeinwerkRetroactiveGoals extends \Piwik\Plugin
         'Status_preview', 'Status_previewed', 'Status_adding', 'Status_recalculating', 'Status_done',
         'Status_undoing', 'Status_recalculating_undo', 'Status_undone', 'Added', 'Undone', 'KeptDays', 'ShowReport',
         'NothingFound', 'TryLonger', 'FoundIn', 'RateChanges', 'Add', 'CanUndo', 'OnlyAdmins', 'Discard', 'PerDay', 'PerWeek', 'PerMonth',
-        'SkippedDays', 'NotInReports', 'Examples', 'ShowAll', 'Visit', 'Matched', 'ShowVisit', 'Runs', 'NoRuns', 'Started', 'Period', 'Status', 'Show', 'Undo',
+        'IncompletePeriod',
+        'SkippedDays', 'NotInReports', 'Examples', 'ShowAll', 'Visit', 'Matched', 'ShowVisit', 'Runs', 'NoRuns', 'Started', 'Period', 'Status', 'Conversions', 'Actions', 'Show', 'Undo',
         'UndoGone', 'Remove', 'UndoConfirm', 'FeedbackQuestion_retroactive_goals', 'FeedbackYes', 'FeedbackNo', 'FeedbackThanks',
-        'FeedbackThanksDown', 'Support', 'SupportTitle',
+        'FeedbackThanksDown', 'FeedbackThanksDownLink', 'Support', 'SupportTitle',
     ];
     private const MATOMO_TEXTS = [
-        'General_Actions', 'General_Cancel', 'General_ColumnRevenue', 'General_Goal', 'Goals_ColumnConversions',
-        'Goals_ManageGoals',
+        'General_Cancel', 'General_ColumnRevenue', 'General_Goal', 'Goals_ManageGoals',
     ];
 
     public function registerEvents()

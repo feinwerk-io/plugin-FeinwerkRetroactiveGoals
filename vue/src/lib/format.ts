@@ -64,7 +64,7 @@ export default class Format {
   days(days: { date: string }[]): string {
     return dayRanges(days.map((entry) => entry.date))
       .map(([from, to]) => this.range(from, to))
-      .join(', ');
+      .join(/^(ja|zh)/.test(this.language) ? '、' : ', ');
   }
 
   /** @param time in the website's time zone, YYYY-MM-DD HH:MM:SS */

@@ -21,7 +21,9 @@ Works for goals on page URLs, page titles, downloads, links to external websites
 
 **Get started:** *Administration › Websites › Retroactive Goals*, choose a goal and *Show preview*.
 
-Works with Matomo 5 and Matomo 6, in English, German, French, Spanish and Italian.
+Works with Matomo 5 and Matomo 6, in 29 languages: Basque, Bulgarian, Catalan, Chinese (simplified and traditional), Czech,
+Danish, Dutch, English, Finnish, French, German, Greek, Hungarian, Indonesian, Italian, Japanese, Korean, Norwegian (Bokmål
+and Nynorsk), Polish, Portuguese (Portugal and Brazil), Romanian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese.
 
 **More Plugins for Matomo by Feinwerk:** install [Feinwerk Connector](https://plugins.matomo.org/FeinwerkMarketplaceConnector)
 from the Matomo Marketplace to discover, install and update all Feinwerk plugins, free and paid, right in your Matomo.
@@ -29,8 +31,8 @@ Documentation: [plugins.feinwerk.io](https://plugins.feinwerk.io/en/plugins/Fein
 
 ## Requirements
 
-- Matomo 5 (5.0 or later), PHP 8.1 or later
-- Versions: Matomo 5: version 5.x of this plugin, Matomo 6: version 6.x
+- Matomo 5 (5.12 or later), PHP 8.1 or later
+- Versions: Matomo 5.12 or later: version 5.x of this plugin, Matomo 6: version 6.x
 
 ## Installation
 
@@ -92,6 +94,7 @@ You need write access to the website for the preview and admin access to add or 
 
 **Does the preview change my data?**
 No. It only reads the visits Matomo has already recorded. Conversions are added when you choose "Add conversions".
+A preview you do nothing with is deleted after 7 days.
 
 **How far back can I go?**
 As far back as your Matomo still has all visits of a week and a month. The page shows the first possible day. If your
@@ -137,6 +140,9 @@ For long periods or scripts, on the command line:
 ./console feinwerkretroactivegoals:run --idsite=1 --run=7 --add
 ./console feinwerkretroactivegoals:run --idsite=1 --run=7 --undo
 ```
+
+A new preview from the command line replaces an earlier one from there for the same goal and period. If that one is still searching, its
+command stops, so leave enough time between scheduled calls.
 
 The API does the same step by step (`TOKEN` is your token):
 

@@ -11,10 +11,10 @@
       <tr>
         <th>{{ translate('General_Goal') }}</th>
         <th>{{ translate('FeinwerkRetroactiveGoals_Period') }}</th>
-        <th>{{ translate('Goals_ColumnConversions') }}</th>
+        <th>{{ translate('FeinwerkRetroactiveGoals_Conversions') }}</th>
         <th>{{ translate('FeinwerkRetroactiveGoals_Status') }}</th>
         <th>{{ translate('FeinwerkRetroactiveGoals_Started') }}</th>
-        <th>{{ translate('General_Actions') }}</th>
+        <th>{{ translate('FeinwerkRetroactiveGoals_Actions') }}</th>
       </tr>
     </thead>
     <tbody>
@@ -23,7 +23,7 @@
         <td :data-label="translate('FeinwerkRetroactiveGoals_Period')">
           {{ format.range(run.start_date, run.end_date) }}
         </td>
-        <td :data-label="translate('Goals_ColumnConversions')">
+        <td :data-label="translate('FeinwerkRetroactiveGoals_Conversions')">
           {{ format.number(run.conversions) }}
         </td>
         <td :data-label="translate('FeinwerkRetroactiveGoals_Status')">
