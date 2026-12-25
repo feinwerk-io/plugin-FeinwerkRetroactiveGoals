@@ -86,9 +86,9 @@ class ConversionWriter
      *
      * @param string $from UTC
      * @param string $to first moment after the period, UTC
-     * @return int number of the run's records handled, less than the limit = nothing left
+     * @return int[] the visit of each of the run's records handled, fewer than the limit = nothing left
      */
-    public function remove(Run $run, string $from, string $to, int $limit): int
+    public function remove(Run $run, string $from, string $to, int $limit): array
     {
         $own = Common::prefixTable(Tables::CONVERSION);
         $conversion = Common::prefixTable('log_conversion');
@@ -100,9 +100,10 @@ class ConversionWriter
             [$run->id, $from, $to]
         );
         if (!$records) {
-            return 0;
+            return [];
         }
-        $idVisits = implode(',', array_unique(array_map('intval', array_column($records, 'idvisit'))));
+        $visitOfRecord = array_map('intval', array_column($records, 'idvisit'));
+        $idVisits = implode(',', array_unique($visitOfRecord));
         $keys = implode(',', array_map(static function (array $record): string {
             return '(' . (int) $record['idvisit'] . ',' . $record['buster'] . ')';
         }, $records));
@@ -130,7 +131,7 @@ class ConversionWriter
                 );
             }
         }
-        return count($records);
+        return $visitOfRecord;
     }
 
     /**

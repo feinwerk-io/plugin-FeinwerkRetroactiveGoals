@@ -157,7 +157,7 @@ class RunRepository
             'cursor_idvisit' => $run->cursorIdVisit,
             'visits_total' => $run->visitsTotal,
             'visits_checked' => $run->visitsChecked,
-            'result' => (string) json_encode($run->summary->toArray(), JSON_PRESERVE_ZERO_FRACTION),
+            'result' => (string) json_encode($run->summary->toArray() + ['names_visits' => $run->namesVisits], JSON_PRESERVE_ZERO_FRACTION),
             'login' => $run->login,
             'ts_created' => $run->created,
             'ts_added' => $run->added,
@@ -185,6 +185,7 @@ class RunRepository
         $run->visitsChecked = (int) $row['visits_checked'];
         $result = json_decode((string) $row['result'], true);
         $run->summary = Summary::fromArray(is_array($result) ? $result : []);
+        $run->namesVisits = $result['names_visits'] ?? false; // missing: an earlier version has worked on this run
         $run->login = $row['login'];
         $run->created = $row['ts_created'];
         $run->added = $row['ts_added'];

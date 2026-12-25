@@ -17,6 +17,7 @@ use Piwik\Plugins\FeinwerkRetroactiveGoals\BadRequest;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Dao\ConversionWriter;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Dao\LogReader;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Dao\RunRepository;
+use Piwik\Plugins\FeinwerkRetroactiveGoals\Fast\ChangedVisits;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Matching\GoalDefinition;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Matching\Hit;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Period\AvailablePeriod;
@@ -38,6 +39,10 @@ class RunService
     public const DAYS_KEEP_PREVIEWS = 7;
     private const UNDOABLE = [Run::ADDING, Run::RECALCULATING, Run::DONE];
     private const BEFORE_ALL_DAYS = '1970-01-01 00:00:00';
+    /** a step with a transaction is repeated so often at once */
+    private const REPEATS = 2;
+    /** but not after waiting in vain for a lock, usually 50 seconds: nobody wants to wait three times */
+    private const SECONDS_TO_REPEAT = 30;
 
     /** @var RunRepository */
     private $runs;
@@ -57,6 +62,8 @@ class RunService
     private $lock;
     /** @var LoggerInterface */
     private $logger;
+    /** @var ChangedVisits */
+    private $changedVisits;
 
     public function __construct(
         RunRepository $runs,
@@ -67,7 +74,8 @@ class RunService
         AvailablePeriod $period,
         DayGuard $guard,
         RunLock $lock,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        ChangedVisits $changedVisits
     ) {
         $this->runs = $runs;
         $this->logs = $logs;
@@ -78,6 +86,7 @@ class RunService
         $this->guard = $guard;
         $this->lock = $lock;
         $this->logger = $logger;
+        $this->changedVisits = $changedVisits;
     }
 
     /**
@@ -220,10 +229,15 @@ class RunService
      *
      * The run is read again before every step: meanwhile somebody may have undone or discarded it.
      *
+     * The database takes back a step that gets in the way of the tracker: after a deadlock, and newer MariaDB servers also
+     * when a visit goes on between reading and locking it. Nothing of it is stored then, so it is simply repeated.
+     *
+     * @param bool $namesVisits false: the plugin with the fast copy could not be told, it has to look at whole days after this run
      * @return bool false if the work cannot go on, because of an error or because the run is gone
      */
-    private function tryStep(Run $run, SiteDays $days, ?string $earliest): bool
+    private function tryStep(Run $run, SiteDays $days, ?string $earliest, int $repeats = self::REPEATS, bool $namesVisits = true): bool
     {
+        $start = microtime(true);
         if (!$this->refresh($run)) {
             return false;
         }
@@ -244,14 +258,22 @@ class RunService
                 return true;
             }
             $run->error = null;
-            $this->step($run, $days, $earliest);
+            $run->namesVisits = $run->namesVisits && $namesVisits;
+            $idVisits = $this->step($run, $days, $earliest);
             $saved = $this->runs->save($run, $status);
             if ($db) {
+                if ($run->namesVisits && !$this->changedVisits->tell($run->idSite, $idVisits)) {
+                    self::rollBack($db);
+                    return $this->tryStep($run, $days, $earliest, $repeats, false);
+                }
                 $db->commit();
             }
         } catch (\Throwable $e) {
             if ($db) {
-                $db->rollBack();
+                self::rollBack($db);
+                if ($repeats > 0 && !$e instanceof BadRequest && microtime(true) - $start < self::SECONDS_TO_REPEAT) {
+                    return $this->tryStep($run, $days, $earliest, $repeats - 1, $namesVisits);
+                }
             }
             $error = ($e instanceof BadRequest ? '' : Run::INTERNAL_ERROR) . $e->getMessage();
             $this->runs->change($run, [$status], ['error' => $error]);
@@ -268,6 +290,16 @@ class RunService
             $this->tellOthers($run);
         }
         return true;
+    }
+
+    /** @param \Zend_Db_Adapter_Abstract|\Piwik\Db\AdapterInterface $db */
+    private static function rollBack($db): void
+    {
+        try {
+            $db->rollBack();
+        } catch (\Throwable $e) {
+            // the database has already taken everything back, for example after a deadlock
+        }
     }
 
     /**
@@ -297,6 +329,8 @@ class RunService
              * @param string $startDate First day of the calculated period, YYYY-MM-DD in the website's time zone.
              * @param string $endDate Last day of the calculated period.
              * @param string $change `added` or `undone`.
+             * @param bool $namesVisits False if Feinwerk Data Engine could not be told of each changed visit during the run:
+             *                          then any visit of these days can have changed.
              */
             Piwik::postEvent('FeinwerkRetroactiveGoals.conversionsChanged', [
                 $run->idSite,
@@ -304,6 +338,7 @@ class RunService
                 $run->dateFrom,
                 $run->dateTo,
                 $run->status === Run::DONE ? 'added' : 'undone',
+                $run->namesVisits,
             ]);
         } catch (\Throwable $e) {
             $this->logger->error('Feinwerk Retroactive Goals: another plugin failed after run {id}: {exception}', ['id' => $run->id, 'exception' => $e]);
@@ -337,6 +372,7 @@ class RunService
         $run->visitsChecked = 0;
         $run->summary = new Summary();
         $run->error = null;
+        $run->namesVisits = true; // only from here on visits change
         if (!$this->runs->save($run, Run::PREVIEWED)) {
             $this->refresh($run);
             throw self::wrongStatus($run, $allowed);
@@ -402,7 +438,8 @@ class RunService
         return in_array($run->status, Run::WORKING, true);
     }
 
-    private function step(Run $run, SiteDays $days, ?string $earliest): void
+    /** @return int[] visits that got conversions or lost them */
+    private function step(Run $run, SiteDays $days, ?string $earliest): array
     {
         switch ($run->status) {
             case Run::ADDING:
@@ -411,22 +448,22 @@ class RunService
                 }
                 // no break, both search
             case Run::PREVIEW:
-                $this->search($run, $days, $earliest);
-                break;
+                return $this->search($run, $days, $earliest);
             case Run::UNDOING:
-                $this->remove($run, $days, $earliest);
-                break;
+                return $this->remove($run, $days, $earliest);
             case Run::RECALCULATING:
             case Run::RECALCULATING_UNDO:
                 $this->recalculate($run, $days, $earliest);
-                break;
         }
+        return [];
     }
 
-    private function search(Run $run, SiteDays $days, ?string $earliest): void
+    /** @return int[] visits that got conversions */
+    private function search(Run $run, SiteDays $days, ?string $earliest): array
     {
         $block = $this->scanner->next($run);
         $hits = $this->onProtectedDays($run, $block->hits, $days, $earliest);
+        $idVisits = [];
 
         if ($run->status === Run::PREVIEW) {
             $converted = $hits ? $this->logs->getConvertedFlags(array_keys($hits)) : [];
@@ -435,6 +472,7 @@ class RunService
             }, array_combine(array_keys($hits), array_keys($hits)));
         } else {
             [$hits, $newlyConverted] = $hits ? $this->writer->add($run, $hits) : [[], []];
+            $idVisits = array_keys($hits);
         }
         $this->sumUp($run, $hits, $newlyConverted, $days);
 
@@ -448,6 +486,7 @@ class RunService
                 $this->startRecalculation($run, Run::RECALCULATING);
             }
         }
+        return $idVisits;
     }
 
     /**
@@ -501,15 +540,18 @@ class RunService
     /**
      * Removes conversions day by day. Those on days whose reports cannot be processed again stay: the reports would still
      * count them.
+     *
+     * @return int[] visits that lost conversions, one of them can come several times
      */
-    private function remove(Run $run, SiteDays $days, ?string $earliest): void
+    private function remove(Run $run, SiteDays $days, ?string $earliest): array
     {
-        $left = Scanner::VISITS_PER_BLOCK;
+        $idVisits = [];
         foreach (self::daysLeft($run) as $day) {
             if ($this->canProcessAgain($run, $day, $days, $earliest)) {
-                $left -= $this->writer->remove($run, $days->startOf($day), $days->endOf($day), $left);
-                if ($left <= 0) {
-                    return; // there may be more on this day
+                $left = Scanner::VISITS_PER_BLOCK - count($idVisits);
+                $idVisits = array_merge($idVisits, $this->writer->remove($run, $days->startOf($day), $days->endOf($day), $left));
+                if (count($idVisits) >= Scanner::VISITS_PER_BLOCK) {
+                    return $idVisits; // there may be more on this day
                 }
             } else {
                 $run->summary->keep($day);
@@ -517,6 +559,7 @@ class RunService
             $run->cursorTime = $day . ' 00:00:00';
         }
         $this->startRecalculation($run, Run::RECALCULATING_UNDO);
+        return $idVisits;
     }
 
     private function startRecalculation(Run $run, string $status): void
@@ -550,6 +593,9 @@ class RunService
             }
             $possible = array_values(array_unique($possible));
             sort($possible);
+        }
+        if ($next && !$run->namesVisits) {
+            $this->changedVisits->tellDays($run->idSite, $next[0], end($next));
         }
         $this->recalculation->request($run->idSite, $possible);
         if ($next) {
