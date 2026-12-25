@@ -71,6 +71,8 @@ class Run
     public $undone;
     /** @var string|null why the current step stopped; it is tried again */
     public $error;
+    /** @var bool whether the plugin with the fast copy of the raw data was told of every visit this run has changed */
+    public $namesVisits = true;
 
     /**
      * Visits are found by their last action. One that began in the period can end after it: a day later is included.

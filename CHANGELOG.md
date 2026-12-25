@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.3.1
+
+- Fixed: with newer MariaDB servers (11.6.2 and later), adding conversions or removing them again could stop with the error "Record has changed since last
+  read" when a visitor went on at the same moment. No data was lost, the hourly task finished the work. Such a step is now repeated at once.
+
 ## 5.3.0
 
 - New: goals on the visit duration. The conversion belongs to the first action after the visit became long enough, as for new visits.
