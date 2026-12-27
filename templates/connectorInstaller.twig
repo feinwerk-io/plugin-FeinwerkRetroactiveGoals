@@ -38,6 +38,8 @@
 
         {% if installerClickAgain %}
             <div class="alert alert-info fwci__again"><div role="status">{{ 'FeinwerkRetroactiveGoals_ConnectorInstallerClickAgain'|translate }}</div></div>
+        {% elseif installerBusy %}
+            <div class="alert alert-info fwci__again"><div role="status">{{ 'FeinwerkRetroactiveGoals_ConnectorInstallerInstalling'|translate }}</div></div>
         {% endif %}
         {% if installerError %}
             <div class="alert alert-danger fwci__error"><div role="alert">
