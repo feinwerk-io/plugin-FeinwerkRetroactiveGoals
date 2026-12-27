@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.3.3
+
+- Installing the Feinwerk Connector: when the download brings no file, the installation stops with a message, and the page shows how to install the
+  connector by hand.
+- Installing the Feinwerk Connector: a second click waits for the first one instead of starting another installation beside it. Nothing is installed into a linked
+  folder or a Git checkout any more, the page shows the steps by hand there.
+- The page for installing the Feinwerk Connector is complete in all 29 languages again.
+
 ## 6.3.2
 
 - Fixed: when the installation of the Feinwerk Connector stopped halfway, for example because the disk was full, files stayed behind that the page later
