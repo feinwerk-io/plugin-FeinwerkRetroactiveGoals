@@ -12,10 +12,13 @@ namespace Piwik\Plugins\FeinwerkRetroactiveGoals\ConnectorInstaller;
 use Piwik\Cache;
 use Piwik\Config;
 use Piwik\Container\StaticContainer;
+use Piwik\Exception\FailedCopyException;
+use Piwik\Filesystem;
 use Piwik\Piwik;
 use Piwik\Plugin\Dependency;
 use Piwik\Plugin\Manager as PluginManager;
 use Piwik\Plugin\MetadataLoader;
+use Piwik\Plugins\CorePluginsAdmin\PluginInstaller;
 use Piwik\SettingsPiwik;
 use Piwik\Translation\Translator;
 
@@ -121,6 +124,89 @@ final class ConnectorInstaller
     }
 
     /**
+     * Whether a folder holds the connector: its plugin.json and its main file. Without the main file Matomo would activate an
+     * empty plugin in its place.
+     */
+    public static function filesPresent(string $folder): bool
+    {
+        return is_file($folder . '/plugin.json') && is_file($folder . '/' . self::CONNECTOR . '.php');
+    }
+
+    /**
+     * Removes what an installation left that stopped while Matomo copied the files (disk full): half a connector, once
+     * activated, can stop every page of Matomo. Matomo empties the folder before it copies, so what lies in it comes from this
+     * attempt, or is an old file that Matomo meant to replace and could not delete. A linked folder leads to another place,
+     * so nothing is deleted there. Nothing either while another installation runs: it has emptied the folder, which stopped
+     * this one, and the files are its own. Never throws.
+     *
+     * @param array{partial: bool} $result of run()
+     * @param string|null $folder null: where Matomo's installer puts the connector
+     * @param string|null $downloads null: where Matomo's installer unpacks
+     */
+    public static function removeLeftovers(array $result, ?string $folder = null, ?string $downloads = null): void
+    {
+        if (!$result['partial']) {
+            return;
+        }
+        try {
+            $folder = $folder ?? (empty($GLOBALS['MATOMO_PLUGIN_COPY_DIR']) ? PluginManager::getPluginsDirectory() : $GLOBALS['MATOMO_PLUGIN_COPY_DIR'])
+                . self::CONNECTOR;
+            $downloads = $downloads ?? StaticContainer::get('path.tmp') . PluginInstaller::PATH_TO_DOWNLOAD;
+            if (!is_link($folder) && !self::anotherInstallationRuns($downloads)) {
+                Filesystem::unlinkRecursive($folder, true);
+            }
+        } catch (\Throwable $e) {
+            // the files stay: leftHalfInstalled() then offers the installation again
+        }
+    }
+
+    /**
+     * Whether somebody else is installing the connector right now, on this page or in Matomo's Marketplace. Matomo unpacks each
+     * installation into a folder of its own and deletes that at the end, also after a failure: this attempt's is gone by
+     * now. One older than ten minutes is the rest of a request that was killed.
+     */
+    private static function anotherInstallationRuns(string $downloads): bool
+    {
+        foreach (is_dir($downloads) ? scandir($downloads) ?: [] : [] as $entry) {
+            $unpacked = $downloads . $entry;
+            if ($entry === '.' || $entry === '..' || !is_dir($unpacked . '/' . self::CONNECTOR)) {
+                continue;
+            }
+            $since = @filemtime($unpacked);
+            // false: deleted this very moment, so that installation has just ended and its connector is complete
+            if ($since === false || $since > time() - 600) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether half a connector is still there after removeLeftovers() (a linked folder, missing rights). Then only installing
+     * again helps, never an activation. Pure.
+     *
+     * @param array{failed: string, partial: bool} $result of run()
+     * @param array<string, bool> $env read after the attempt
+     * @param bool $again the click was already a repetition for half a connector: it stays one until an installation succeeds
+     */
+    public static function leftHalfInstalled(array $result, array $env, bool $again = false): bool
+    {
+        return $result['failed'] === 'install' && ($result['partial'] || $again) && self::usableFiles($env);
+    }
+
+    /**
+     * The same situation with files that cannot simply be activated, so that the page offers the installation. Pure.
+     *
+     * @param array<string, bool> $env
+     * @return array<string, bool>
+     */
+    public static function withoutUsableFiles(array $env): array
+    {
+        return ['compatible' => false] + $env;
+    }
+
+    /**
      * One config section's switch, read like `promotions`: 0, off, no, false and an empty value switch it off.
      *
      * @param array<string, mixed> $section
@@ -195,8 +281,8 @@ final class ConnectorInstaller
             if ($env['active'] || !$env['enabled']) {
                 return $env;
             }
-            // the files decide (a link or a git checkout counts too): the connector's own plugin.json, no directory scan
-            $env['present'] = is_file(PluginManager::getPluginDirectory(self::CONNECTOR) . '/plugin.json');
+            // the files decide (a link or a git checkout counts too), no directory scan
+            $env['present'] = self::filesPresent(PluginManager::getPluginDirectory(self::CONNECTOR));
             $env['compatible'] = $env['present'] && self::requirementsMet();
             $env['wordpress'] = defined('ABSPATH') && function_exists('matomo_add_plugin');
             $env['phpOk'] = version_compare(PHP_VERSION, self::PHP_FLOOR, '>=');
@@ -237,26 +323,32 @@ final class ConnectorInstaller
 
     /**
      * The click: installs the connector when its files are missing, then activates it. Never throws; a failure comes back
-     * with Matomo's message (as HTML only where Matomo's exception says so, as its own Marketplace does).
+     * with Matomo's message (as HTML only where Matomo's exception says so, as its own Marketplace does) and the step that
+     * failed: after 'install' the page also shows the way by hand. 'partial': the installation stopped while Matomo copied
+     * the files (removeLeftovers()).
      *
      * @param callable(): void $install  Matomo's Marketplace installer for the connector
      * @param callable(): void $activate Matomo's plugin manager
-     * @return array{ok: bool, message: string, html: bool}
+     * @return array{ok: bool, message: string, html: bool, failed: string, partial: bool} failed: 'install', 'activate' or ''
      */
     public static function run(bool $present, callable $install, callable $activate): array
     {
+        $step = $present ? 'activate' : 'install';
         try {
             if (!$present) {
                 $install();
+                $step = 'activate';
             }
             $activate();
 
-            return ['ok' => true, 'message' => '', 'html' => false];
+            return ['ok' => true, 'message' => '', 'html' => false, 'failed' => '', 'partial' => false];
         } catch (\Throwable $e) {
             return [
                 'ok' => false,
                 'message' => $e->getMessage(),
                 'html' => method_exists($e, 'isHtmlMessage') && (bool) $e->isHtmlMessage(),
+                'failed' => $step,
+                'partial' => $step === 'install' && $e instanceof FailedCopyException,
             ];
         }
     }

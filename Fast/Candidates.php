@@ -11,8 +11,10 @@ namespace Piwik\Plugins\FeinwerkRetroactiveGoals\Fast;
 
 use Piwik\Cache;
 use Piwik\Common;
+use Piwik\Config;
 use Piwik\Date;
 use Piwik\Log\LoggerInterface;
+use Piwik\Plugins\FeinwerkDataEngine\Asking\Manner;
 use Piwik\Plugins\FeinwerkDataEngine\DataEngine;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Dao\LogReader;
 use Piwik\Plugins\FeinwerkRetroactiveGoals\Matching\PatternMatcher;
@@ -40,10 +42,8 @@ class Candidates
     private const MAX_MATCHES = 20000;
     /** for everything that is asked at once: somebody waits for the page */
     private const SECONDS = 20;
-    /** actions that were being recorded when the copy was made */
-    private const SECONDS_BEFORE_COPY = 300;
-    /** visits this much older no longer go on, so Matomo and the copy have to know the same number of them */
-    private const SECONDS_UNTIL_SETTLED = 3600;
+    /** the copy does not promise to have everything of its last hour */
+    private const SECONDS_BEFORE_COPY = 3600;
     private const SECONDS_TO_REMEMBER = 3600;
     private const SECONDS_BEFORE_NEXT_TRY = 600;
     private const SECONDS_AFTER_BREAKDOWN = 86400;
@@ -71,7 +71,10 @@ class Candidates
         private ?int $names = null
     ) {
         $this->open = $open ?? static function (int $idSite, string $startUtc, string $endUtc): ?object {
-            return class_exists(DataEngine::class) ? DataEngine::source($idSite, $startUtc, $endUtc, self::TABLES) : null;
+            // earlier versions can lack visits and actions that reached Matomo late, and do not say so
+            return method_exists(Manner::class, 'forPagesWithLateVisits')
+                ? DataEngine::source($idSite, $startUtc, $endUtc, self::TABLES, Manner::forPagesWithLateVisits())
+                : null;
         };
         $megabytes = SettingsServer::getMemoryLimitValue();
         $this->names ??= $megabytes !== false && $megabytes < self::LITTLE_MEMORY ? self::NAMES_WITH_LITTLE_MEMORY : self::NAMES;
@@ -149,13 +152,15 @@ class Candidates
         if ($copy === null) {
             return null;
         }
-        $asOf = gmdate('Y-m-d H:i:s', $copy->asOf()->getTimestamp() - self::SECONDS_BEFORE_COPY);
+        // a visit can go on for so long, and the copy has it as it was
+        $visitLength = (int) (Config::getInstance()->Tracker['visit_standard_length'] ?? 0);
+        $asOf = gmdate('Y-m-d H:i:s', $copy->asOf()->getTimestamp() - max(self::SECONDS_BEFORE_COPY, $visitLength));
+        if ($asOf <= $run->tsFrom) {
+            return null; // Matomo's own tables answer everything
+        }
         // the copy only knows the days it was asked for
         $afterEnd = Date::factory($end)->addPeriod(1, 'second')->getDatetime();
         $period = [$run->idSite, $run->tsFrom, min($run->tsTo, $afterEnd)];
-        if (!$this->hasAllVisits($copy, $run, min($afterEnd, gmdate('Y-m-d H:i:s', strtotime($asOf . ' UTC') - self::SECONDS_UNTIL_SETTLED)))) {
-            return null;
-        }
         $idActions = $before ? $before->idActions : $this->matchingActions($copy, $run, $period);
         if ($idActions === null) {
             return null;
@@ -186,21 +191,6 @@ class Candidates
             return null;
         }
         return [$asOf, $visits, $isComplete, $idActions];
-    }
-
-    /** Visits that were imported later with an earlier time can be missing in the copy for some hours. */
-    private function hasAllVisits(object $copy, Run $run, string $until): bool
-    {
-        if ($until <= $run->tsFrom) {
-            return true;
-        }
-        $rows = $this->rows(
-            $copy,
-            'SELECT COUNT(*) AS visits FROM ' . Common::prefixTable('log_visit') . '
-              WHERE idsite = ? AND visit_last_action_time >= ? AND visit_last_action_time < ?',
-            [$run->idSite, $run->tsFrom, $until]
-        );
-        return $rows !== null && (int) $rows[0]['visits'] >= $this->logs->countVisits($run->idSite, $run->tsFrom, $until);
     }
 
     /** Whether nearly every visit is a candidate: then the question costs more than it saves. */
