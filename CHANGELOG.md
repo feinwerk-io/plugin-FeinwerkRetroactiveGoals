@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.3.2
+
+- Fixed: when the installation of the Feinwerk Connector stopped halfway, for example because the disk was full, files stayed behind that the page later
+  offered to activate. Activated, they could stop all of Matomo. Such files are now removed, and "Activate" only appears when the
+  connector's main file is there.
+- Installing the Feinwerk Connector: when the installation fails, the page says so and shows Matomo's message, "Try again" and the steps by hand. The focus
+  is on the message, so that screen readers start there. The command for the console has a copy button and wraps on phones.
+
 ## 5.3.1
 
 - Fixed: with newer MariaDB servers (11.6.2 and later), adding conversions or removing them again could stop with the error "Record has changed since last
